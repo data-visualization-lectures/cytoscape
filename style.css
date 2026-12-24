@@ -1,311 +1,289 @@
-:root {
-    --dvz-header-offset: 104px;
-}
+/* Editor (index.html). The chart's own look is in chart.css; the layout frame
+   and the tab bar come from the shared dvz-editor-shell.v1.css and
+   dvz-setting-sidebar.v1.css. The Data and Export panels follow the common
+   tab values of the dataviz.jp tools. */
 
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    font-family: Inter, 'Segoe UI', 'Hiragino Sans', 'Noto Sans JP', Tahoma, Geneva, Verdana, sans-serif;
     margin: 0;
     padding: 0;
-    padding-top: var(--dvz-header-offset);
-    overflow: hidden;
-    background-color: #f4f4f9;
-    box-sizing: border-box;
-    height: 100vh;
+    background-color: #f9fafb;
+    color: #1f2937;
 }
 
-#viz-stage {
-    position: relative;
-    height: calc(100vh - var(--dvz-header-offset));
+/* ── Layout ─────────────────────────────────────────────── */
+
+.dvz-app {
+    position: fixed;
+    top: 104px;
+    left: 0;
+    right: 0;
     display: flex;
-    flex-direction: column;
-    min-height: 0;
 }
 
-#chart-title {
-    margin: 0;
-    padding: 10px 24px 0;
-    font-size: 20px;
-    font-weight: 700;
-    color: #222;
-    text-align: center;
-    flex: 0 0 auto;
-}
-
-#chart-source {
-    padding: 0 24px 10px;
-    font-size: 12px;
-    color: #666;
-    text-align: right;
-    flex: 0 0 auto;
-}
-
-#cy {
+#main-area {
     flex: 1 1 auto;
-    width: 100%;
-    min-height: 0;
-    display: block;
-    background-color: #ffffff;
-}
-
-#legend {
-    position: absolute;
-    right: 16px;
-    bottom: 36px;
-    z-index: 80;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    padding: 10px 12px;
-    min-width: 140px;
-    max-width: 240px;
-    max-height: 46%;
-    overflow: auto;
-    font-size: 12px;
-    color: #333;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
-}
-
-.legend-block + .legend-block {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid #eee;
-}
-
-.legend-title {
-    font-weight: 700;
-    margin-bottom: 6px;
-    color: #444;
-}
-
-.legend-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 3px 0;
-}
-
-.legend-swatch {
-    width: 12px;
-    height: 12px;
-    border-radius: 2px;
-    flex: 0 0 12px;
-    border: 1px solid rgba(0, 0, 0, 0.15);
-}
-
-.legend-gradient {
-    height: 10px;
-    border-radius: 4px;
-    border: 1px solid #ddd;
-}
-
-.legend-extent {
-    display: flex;
-    justify-content: space-between;
-    margin-top: 4px;
-    color: #666;
-}
-
-.legend-size-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.legend-size-dot {
-    border-radius: 50%;
-    background: #666;
-    flex: 0 0 auto;
-}
-
-#tooltip {
-    position: fixed;
-    z-index: 300;
-    background: #111;
-    color: #fff;
-    padding: 8px 10px;
-    border-radius: 6px;
-    font-size: 12px;
-    line-height: 1.4;
-    max-width: 280px;
-    pointer-events: none;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-}
-
-#tooltip strong {
-    display: block;
-    margin-bottom: 4px;
-}
-
-#tooltip .tip-row {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-}
-
-#tooltip .tip-key {
-    color: #bbb;
-}
-
-#controls {
-    position: fixed;
-    top: var(--dvz-header-offset);
-    left: 20px;
-    z-index: 100;
-    background: #fff;
-    padding: 12px 16px;
-    border-radius: 8px;
-    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.12);
-    border: 1px solid #e5e7eb;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-    max-height: calc(100vh - 124px);
-    overflow-y: auto;
-    max-width: min(720px, calc(100vw - 40px));
+    background: #fff;
 }
 
-.control-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    flex-wrap: wrap;
+#dvz-chart {
+    flex: 1 1 auto;
+    padding: 12px 16px;
 }
 
-.control-group-label {
-    font-weight: 700;
-    color: #fff;
+/* The rows are named so that a hidden title or source does not move the chart. */
+#dvz-chart > #chart-title { grid-row: 1; }
+#dvz-chart > #chart-area { grid-row: 2; }
+#dvz-chart > #dvz-controls { grid-row: 3; }
+#dvz-chart > #chart-source { grid-row: 4; }
+
+#dvz-controls {
+    justify-self: start;
+}
+
+.dvz-sidebar {
+    height: 100%;
+}
+
+/* ── Sidebar sections ───────────────────────────────────── */
+
+.sb-section {
+    padding: 16px 20px;
+    border-bottom: 1px solid #f3f4f6;
+}
+
+.sb-section:last-child {
+    border-bottom: 0;
+}
+
+.sb-heading {
+    margin: 0 0 12px;
+    color: #9ca3af;
     font-size: 11px;
-    background-color: #555;
-    padding: 3px 8px;
-    border-radius: 4px;
-    white-space: nowrap;
-}
-
-.control-spacer {
-    width: 42px;
-    flex: 0 0 42px;
-}
-
-#controls label {
-    font-weight: 600;
-    color: #333;
-    font-size: 13px;
-    white-space: nowrap;
-}
-
-#controls select,
-#controls input[type="number"],
-#controls input[type="text"] {
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    background-color: white;
-    font-size: 13px;
-    color: #333;
-    cursor: pointer;
-    outline: none;
-    min-width: 88px;
-}
-
-#controls input[type="number"] {
-    width: 64px;
-    min-width: 56px;
-    cursor: text;
-}
-
-#controls input[type="text"] {
-    flex: 1 1 140px;
-    min-width: 120px;
-    cursor: text;
-}
-
-#controls select:focus,
-#controls input:focus {
-    border-color: #007bff;
-    box-shadow: 0 0 0 2px rgba(0, 123, 255, 0.2);
-}
-
-.inline-check {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    font-weight: 600;
-    font-size: 13px;
-}
-
-.compact-btn {
-    padding: 6px 10px;
-    font-size: 12px;
-}
-
-#graph-summary {
-    font-size: 13px;
     font-weight: 700;
-    color: #333;
+    line-height: 16.5px;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
 }
 
-.controls-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
+.sb-note {
+    margin: 0 0 12px;
+    color: #9ca3af;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
 }
 
-#toggle-controls-btn {
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #555;
-    border-radius: 4px;
-}
-
-#toggle-controls-btn:hover {
-    background-color: rgba(0, 0, 0, 0.05);
-}
-
-#controls.collapsed {
-    width: auto;
-    padding: 10px 15px;
-}
-
-#controls.collapsed .controls-header {
+.sb-note:last-child {
     margin-bottom: 0;
 }
 
-#controls.collapsed #controls-body {
-    display: none;
+.field {
+    margin-bottom: 12px;
+    min-width: 0;
 }
 
-#controls.collapsed #toggle-controls-btn svg {
-    transform: rotate(180deg);
+.field:last-child {
+    margin-bottom: 0;
 }
 
-#controls-body {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    width: 100%;
+.dvz-setting-sidebar .field > label {
+    display: block;
+    margin-bottom: 6px;
 }
 
-#file-upload {
-    font-size: 14px;
-    color: #333;
-    cursor: pointer;
-    z-index: 101;
-    position: relative;
-    max-width: 250px;
+.field-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
 }
 
-.sample-dataset-container {
+.field-row:last-child,
+.field-row > .field {
+    margin-bottom: 0;
+}
+
+.dvz-setting-sidebar .inline-check {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-bottom: 12px;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 400;
+    cursor: pointer;
 }
+
+.inline-check input {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+
+.dvz-setting-sidebar input:disabled {
+    background: #f3f4f6;
+    color: #9ca3af;
+}
+
+/* ── Data tab ───────────────────────────────────────────── */
+
+.dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+    border: 2px dashed #d1d5db;
+    border-radius: 8px;
+    color: #9ca3af;
+    text-align: center;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.dropzone:hover,
+.dropzone.is-dragover {
+    border-color: #9ca3af;
+    background: #f9fafb;
+}
+
+.dropzone:focus-visible {
+    outline: 2px solid #4f46e5;
+    outline-offset: 2px;
+}
+
+.dropzone-icon {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 8px;
+    color: #9ca3af;
+}
+
+.dropzone-primary {
+    margin: 0;
+    color: #9ca3af;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 20px;
+}
+
+.dropzone-secondary {
+    margin: 4px 0 0;
+    color: #9ca3af;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
+#csv-paste {
+    display: block;
+    margin-bottom: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+}
+
+.dataset-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.badge {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 10px;
+    font-weight: 500;
+    line-height: 20px;
+}
+
+.badge[hidden] {
+    display: none;
+}
+
+.badge-sample {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.badge-upload {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.dataset-name {
+    min-width: 0;
+    overflow: hidden;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dataset-meta {
+    margin: 4px 0 0;
+    color: #9ca3af;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+}
+
+.dataset-meta:empty {
+    display: none;
+}
+
+/* ── Buttons (Data: paste, Export: formats) ─────────────── */
+
+.sb-button,
+.export-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    height: 40px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 6px;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #d1d5db, 0 1px 2px rgba(0, 0, 0, 0.05);
+    color: #374151;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    cursor: pointer;
+}
+
+.sb-button:hover:not(:disabled),
+.export-button:hover {
+    background: #f9fafb;
+}
+
+.sb-button:disabled {
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+
+.export-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.export-button svg {
+    width: 16px;
+    height: 16px;
+    color: #9ca3af;
+}
+
+/* ── CSV column modal ───────────────────────────────────── */
 
 .modal {
     position: fixed;
@@ -314,16 +292,14 @@ body {
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    padding: 16px;
-    padding-top: calc(var(--dvz-header-offset) + 16px);
+    padding: 120px 16px 16px;
     box-sizing: border-box;
     overflow-y: auto;
     z-index: 10000;
 }
 
 .modal.hidden {
-    opacity: 0;
-    pointer-events: none;
+    display: none;
 }
 
 .modal-content {
@@ -331,41 +307,26 @@ body {
     padding: 20px;
     border-radius: 8px;
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
-    width: 360px;
-    max-width: 90%;
+    width: 560px;
+    max-width: 100%;
+    max-height: calc(100vh - 152px);
+    overflow: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;
-}
-
-.modal-content.large-modal,
-.csv-modal-content {
-    width: 560px;
-    max-height: calc(100vh - var(--dvz-header-offset) - 32px);
-    overflow: auto;
+    box-sizing: border-box;
 }
 
 .modal-content h2 {
     margin: 0;
     font-size: 18px;
-    color: #333;
+    color: #111827;
 }
 
 .modal-help {
     margin: 0;
     font-size: 13px;
-    color: #555;
-}
-
-#csv-paste {
-    width: 100%;
-    box-sizing: border-box;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    resize: vertical;
+    color: #6b7280;
 }
 
 .mapping-grid {
@@ -373,31 +334,46 @@ body {
     grid-template-columns: 80px 1fr;
     gap: 8px 12px;
     align-items: center;
+    font-size: 14px;
 }
 
 .mapping-grid select {
-    padding: 6px 8px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    font: inherit;
+    font-size: 14px;
+}
+
+.modal .inline-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
 }
 
 #csv-preview {
     overflow: auto;
-    max-height: 160px;
-    border: 1px solid #eee;
+    max-height: 180px;
+    border: 1px solid #e5e7eb;
     border-radius: 4px;
+}
+
+#csv-preview:empty {
+    display: none;
 }
 
 #csv-preview table {
     width: 100%;
     border-collapse: collapse;
     font-size: 12px;
+    line-height: 16px;
 }
 
 #csv-preview th,
 #csv-preview td {
     padding: 4px 8px;
-    border-bottom: 1px solid #f0f0f0;
+    border-bottom: 1px solid #f3f4f6;
     text-align: left;
     white-space: nowrap;
 }
@@ -405,6 +381,11 @@ body {
 #csv-preview th {
     background: #f9fafb;
     color: #6b7280;
+    font-weight: 600;
+}
+
+#csv-preview td {
+    color: #4b5563;
 }
 
 .modal-actions {
@@ -413,37 +394,39 @@ body {
     gap: 10px;
 }
 
-.export-actions {
-    justify-content: flex-start;
+.primary-btn,
+.secondary-btn {
+    padding: 10px 16px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 20px;
+    cursor: pointer;
 }
 
 .primary-btn {
-    background-color: #007bff;
-    color: white;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
+    border: 0;
+    background: #4f46e5;
+    color: #fff;
 }
 
 .primary-btn:hover {
-    background-color: #0056b3;
+    background: #4338ca;
 }
 
 .secondary-btn {
-    background-color: #e0e0e0;
-    color: #333;
-    border: none;
-    padding: 8px 16px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
+    border: 0;
+    background: #fff;
+    box-shadow: inset 0 0 0 1px #d1d5db;
+    color: #374151;
 }
 
 .secondary-btn:hover {
-    background-color: #d0d0d0;
+    background: #f9fafb;
 }
+
+/* ── Toast (used when the shared header is not there) ───── */
 
 #toast-container {
     position: fixed;
@@ -481,60 +464,37 @@ body {
     background-color: #dc3545;
 }
 
-body.bg-light #cy {
-    background-color: #f4f4f9;
-}
+/* ── Narrow screens: the sidebar goes under the chart ───── */
 
-body.bg-dark {
-    background-color: #111;
-}
-
-body.bg-dark #cy {
-    background-color: #1b1f24;
-}
-
-body.bg-dark #chart-title {
-    color: #f3f4f6;
-}
-
-body.bg-dark #chart-source {
-    color: #9ca3af;
-}
-
-body.bg-dark #legend {
-    background: rgba(28, 32, 38, 0.94);
-    color: #eee;
-    border-color: #333;
-}
-
-body.bg-dark #controls {
-    background: #1f2430;
-    color: #eee;
-    border-color: #333;
-}
-
-body.bg-dark #controls label,
-body.bg-dark #graph-summary {
-    color: #e5e7eb;
-}
-
-body.bg-dark #controls select,
-body.bg-dark #controls input {
-    background: #111827;
-    color: #e5e7eb;
-    border-color: #4b5563;
-}
-
-@media (max-width: 768px) {
-    #controls {
-        left: 8px;
-        right: 8px;
-        max-width: none;
+@media (max-width: 767px) {
+    .dvz-app {
+        flex-direction: column;
     }
 
-    #legend {
-        right: 8px;
-        bottom: 8px;
-        max-width: 50%;
+    .dvz-sidebar {
+        height: auto;
     }
+
+    .dvz-setting-sidebar__select-wrap select {
+        width: 100%;
+    }
+}
+
+.sb-link {
+    display: inline-block;
+    margin-top: 10px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #4f46e5;
+    font: inherit;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: left;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.sb-link:hover {
+    text-decoration: none;
 }

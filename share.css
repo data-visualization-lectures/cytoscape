@@ -1,0 +1,73 @@
+/* Page layout of share.html. The chart itself is styled in chart.css. */
+
+#chart-title {
+    overflow-wrap: anywhere;
+}
+
+#chart-area {
+    flex: 0 0 auto;
+    height: min(70vh, 720px);
+    min-height: 360px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #fff;
+}
+
+/* The viewer controls sit directly on the page, not in the shared grey bar. */
+.dvz-app #dvz-content #dvz-controls {
+    margin: 0;
+    padding: 0;
+    max-height: none;
+    overflow: visible;
+    background: none;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+.dvz-app #dvz-content #dvz-controls button {
+    min-height: 44px;
+    min-width: 44px;
+}
+
+.dvz-site-links a {
+    min-width: 44px;
+    justify-content: center;
+}
+
+.dvz-cta a {
+    min-height: 44px;
+    line-height: 24px;
+}
+
+/* ---- Embed: the chart fills the rest of the iframe ---- */
+
+html.dvz-embed .dvz-cta,
+html.dvz-embed .dvz-site-links {
+    display: none;
+}
+
+html.dvz-embed #chart-area {
+    flex: 1 1 0;
+    height: auto;
+    min-height: 0;
+}
+
+html.dvz-embed #chart-source {
+    margin-bottom: 0;
+}
+
+/* Reset lies over the chart (bottom left), so that showing it does not change
+   the chart's height and Reset goes back to the same view. */
+html.dvz-embed .dvz-app #dvz-content #dvz-controls {
+    position: relative;
+    z-index: 6;
+    height: 0;
+}
+
+html.dvz-embed .dvz-app #dvz-content #dvz-controls button {
+    position: absolute;
+    left: 8px;
+    bottom: 8px;
+    margin: 0;
+}
