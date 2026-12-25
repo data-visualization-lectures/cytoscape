@@ -52,6 +52,17 @@
                 </div>
                 <!-- Viewer controls: the same ones are on the share page -->
                 <div id="dvz-controls">
+                    <label class="viz-control">
+                        <span data-i18n="layoutGroupLabel">レイアウト</span>
+                        <select id="layout-select">
+                        <option value="cose" selected>Cose (Physics)</option>
+                        <option value="circle">Circle</option>
+                        <option value="concentric">Concentric</option>
+                        <option value="breadthfirst">Breadthfirst</option>
+                        <option value="grid">Grid</option>
+                        <option value="random">Random</option>
+                        </select>
+                    </label>
                     <button type="button" id="viz-reset-btn" data-i18n="resetBtn" hidden>リセット</button>
                 </div>
                 <div id="chart-source" hidden></div>
@@ -184,17 +195,6 @@
                     <section class="sb-section">
                         <h3 class="sb-heading" data-i18n="layoutGroupLabel">レイアウト</h3>
                         <div class="field-row">
-                            <div class="field">
-                                <label for="layout-select" data-i18n="layoutLabel">配置</label>
-                                <select id="layout-select">
-                                    <option value="cose" selected>Cose (Physics)</option>
-                                    <option value="circle">Circle</option>
-                                    <option value="concentric">Concentric</option>
-                                    <option value="breadthfirst">Breadthfirst</option>
-                                    <option value="grid">Grid</option>
-                                    <option value="random">Random</option>
-                                </select>
-                            </div>
                             <div class="field">
                                 <label for="easing-select" data-i18n="easingLabel">イージング</label>
                                 <select id="easing-select">

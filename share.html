@@ -103,6 +103,17 @@ document.body.className = new URLSearchParams(location.search).get('embed') === 
             <div id="tooltip" hidden></div>
         </div>
         <div id="dvz-controls">
+            <label class="viz-control">
+                <span><span data-lang="ja" lang="ja">レイアウト</span><span data-lang="en" lang="en">Layout</span></span>
+                <select id="layout-select">
+                        <option value="cose">Cose (Physics)</option>
+                        <option value="circle">Circle</option>
+                        <option value="concentric">Concentric</option>
+                        <option value="breadthfirst">Breadthfirst</option>
+                        <option value="grid">Grid</option>
+                        <option value="random">Random</option>
+                </select>
+            </label>
             <button type="button" id="viz-reset-btn" hidden><span data-lang="ja" lang="ja">リセット</span><span data-lang="en" lang="en">Reset</span></button>
         </div>
         <div id="chart-source" hidden></div>

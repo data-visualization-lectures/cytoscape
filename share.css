@@ -25,7 +25,8 @@
     box-shadow: none;
 }
 
-.dvz-app #dvz-content #dvz-controls button {
+.dvz-app #dvz-content #dvz-controls button,
+.dvz-app #dvz-content #dvz-controls select {
     min-height: 44px;
     min-width: 44px;
 }
@@ -57,17 +58,26 @@ html.dvz-embed #chart-source {
     margin-bottom: 0;
 }
 
-/* Reset lies over the chart (bottom left), so that showing it does not change
-   the chart's height and Reset goes back to the same view. */
+/* The controls lie over the chart (bottom left), so that showing Reset does
+   not change the chart's height and Reset goes back to the same view. */
 html.dvz-embed .dvz-app #dvz-content #dvz-controls {
     position: relative;
     z-index: 6;
     height: 0;
+    margin: 0;
+    padding-left: 8px;
+    align-items: flex-end;
+    overflow: visible;
+    transform: translateY(-8px);
 }
 
-html.dvz-embed .dvz-app #dvz-content #dvz-controls button {
-    position: absolute;
-    left: 8px;
-    bottom: 8px;
-    margin: 0;
+html.dvz-embed .dvz-app #dvz-content #dvz-controls .viz-control {
+    padding: 2px 4px 2px 8px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.9);
+}
+
+html.dvz-embed #chart-area.bg-dark ~ #dvz-controls .viz-control {
+    background: rgba(27, 31, 36, 0.85);
+    color: #d1d5db;
 }
