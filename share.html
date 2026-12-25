@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<script>
+// Display language: ?lang= → cookie "locale" → browser language.
+(function () {
+    function pick(value) {
+        var lang = String(value || '').trim().toLowerCase();
+        if (lang === 'ja' || lang.indexOf('ja-') === 0) return 'ja';
+        return lang === 'en' || lang.indexOf('en-') === 0 ? 'en' : null;
+    }
+    function read(pattern, text) {
+        try {
+            var match = pattern.exec(String(text || ''));
+            return match ? pick(decodeURIComponent(match[1])) : null;
+        } catch (e) {
+            return null;
+        }
+    }
+    var fromUrl = null, fromCookie = null;
+    try { fromUrl = read(/[?&]lang=([^&#]*)/, location.search); } catch (e) { /* no location */ }
+    try { fromCookie = read(/(?:^|;\s*)locale=([^;]*)/, document.cookie); } catch (e) { /* cookies blocked */ }
+    document.documentElement.lang = fromUrl || fromCookie || ((navigator.language || '').startsWith('ja') ? 'ja' : 'en');
+})();
+</script>
+<script>
+// Load watchdog. It reports a library or share.js that fails to load or never
+// answers. share.js calls CytoscapeShareBoot.markStarted() when it runs; from
+// then on its own timeout and error handling take over.
+(function () {
+    var TIMEOUT_MS = 30000; // same as TIMEOUT_MS in share.js
+    var started = false;
+    function showLoadError() {
+        if (started) return;
+        var loading = document.getElementById('dvz-loading');
+        var error = document.getElementById('dvz-error');
+        if (!error) return;
+        if (loading) loading.style.display = 'none';
+        error.textContent = document.documentElement.lang === 'ja'
+            ? '読み込みに失敗しました。ページを再読み込みしてください。'
+            : 'Failed to load the chart. Please reload the page.';
+        error.style.display = 'block';
+    }
+    var timer = setTimeout(showLoadError, TIMEOUT_MS);
+    window.addEventListener('load', showLoadError);
+    window.CytoscapeShareBoot = {
+        showLoadError: showLoadError,
+        markStarted: function () {
+            started = true;
+            clearTimeout(timer);
+        }
+    };
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Network</title>
+
+<!-- OGP (the titles are updated after the data is fetched) -->
+<meta property="og:type" content="website">
+<meta property="og:title" content="Network">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Network">
+
+<!-- Google Analytics (no page view when embedded) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-1J6ZDNG6DQ"></script>
+<script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag() { dataLayer.push(arguments); }
+    gtag('js', new Date());
+    if (new URLSearchParams(location.search).get('embed') !== '1') {
+        gtag('config', 'G-1J6ZDNG6DQ');
+    }
+</script>
+
+<!-- The shared stylesheet comes first, so that chart.css and share.css win. -->
+<link rel="stylesheet" href="https://app.dataviz.jp/lib/dvz-share-shell.v1.css">
+<link rel="stylesheet" href="chart.css">
+<link rel="stylesheet" href="share.css">
+<style>
+/* Show only the elements for the display language set on <html lang> above. */
+html:lang(ja) [data-lang="en"],
+html:lang(en) [data-lang="ja"] { display: none !important; }
+</style>
+</head>
+<body>
+<script>
+// Embedded: the chart fills the iframe. Otherwise: a scrolling document.
+document.body.className = new URLSearchParams(location.search).get('embed') === '1'
+    ? 'dvz-share-shell--viewport'
+    : 'dvz-share-shell--document';
+</script>
+
+<div class="dvz-app">
+    <div id="dvz-loading"><span data-lang="ja" lang="ja">読み込み中...</span><span data-lang="en" lang="en">Loading...</span></div>
+    <div id="dvz-error" role="alert" style="display: none"></div>
+
+    <div id="dvz-content" style="display: none !important">
+        <h1 id="chart-title" hidden></h1>
+        <div id="chart-area">
+            <div id="cy"></div>
+            <div id="legend" hidden></div>
+            <div id="tooltip" hidden></div>
+        </div>
+        <div id="dvz-controls">
+            <button type="button" id="viz-reset-btn" hidden><span data-lang="ja" lang="ja">リセット</span><span data-lang="en" lang="en">Reset</span></button>
+        </div>
+        <div id="chart-source" hidden></div>
+    </div>
+
+    <div class="dvz-cta">
+        <a href="https://cytoscape.dataviz.jp/" target="_blank" rel="noopener" data-lang="ja" lang="ja">自分もネットワーク図を作る</a>
+        <a href="https://cytoscape.dataviz.jp/" target="_blank" rel="noopener" data-lang="en" lang="en">Create your own network</a>
+    </div>
+    <div class="dvz-site-links">
+        <a href="https://www.dataviz.jp/" target="_blank" rel="noopener">dataviz.jp</a>
+    </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.28.1/cytoscape.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-color@3/dist/d3-color.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-interpolate@3/dist/d3-interpolate.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-scale-chromatic@3/dist/d3-scale-chromatic.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="https://app.dataviz.jp/lib/dvz-share-shell.v1.js"></script>
+<script type="module" src="share.js" onerror="window.CytoscapeShareBoot.showLoadError()"></script>
+</body>
+</html>

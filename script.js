@@ -1,15 +1,41 @@
+// Editor (index.html): data loading, the setting sidebar, project save /
+// restore, share publishing and image export. The drawing itself is in
+// graph-view.js, which the share page (share.js) uses too.
+
 import {
     parseTable,
     guessMapping,
     buildGraphFromEdgeRows,
-    inferScaleType,
-    numericExtent,
-    scaleLinear,
-    CATEGORICAL_PALETTES,
-    SEQUENTIAL_PALETTES,
-    pickCategoryColor,
-    sequentialColor
+    SEQUENTIAL_PALETTES
 } from './network-utils.js';
+import {
+    BASE_STYLESHEET,
+    DEFAULT_SETTINGS,
+    SHARE_MAX_ELEMENTS,
+    applyGraphStyle,
+    attachViewerInteractions,
+    backgroundColor,
+    buildProjectData,
+    countElements,
+    drawLegendOnCanvas,
+    isDirected as settingsDirected,
+    normalizeSettings,
+    readProjectData,
+    renderLegend,
+    restoreGraph
+} from './graph-view.js';
+import {
+    DEFAULT_LEGEND_POSITION,
+    buildSourceView,
+    normalizeLegendPosition,
+    pickStoredAnnotation,
+    renderSource,
+    renderTitle,
+    sourceViewText,
+    toStoredAnnotation
+} from './annotation.js';
+
+const PUBLISH_FUNCTION = 'publish-cytoscape-share';
 
 i18next.init({
     lng: navigator.language.startsWith('ja') ? 'ja' : 'en',
@@ -18,70 +44,95 @@ i18next.init({
         ja: {
             translation: {
                 pageTitle: 'Cytoscape Network Visualization',
-                layoutLabel: 'レイアウト:',
-                easingLabel: 'イージング:',
-                colorLabel: '色:',
-                sizeLabel: 'サイズ:',
-                labelLabel: 'ラベル:',
-                sampleLabel: 'サンプル・データセット:',
                 parseError: 'グラフデータの解析に失敗しました',
-                uploadError: 'サポートされていないファイル形式です。.gexf、.graphml、.csv ファイルをアップロードしてください。',
+                uploadError: 'サポートされていないファイル形式です。.gexf、.graphml、.csv、.tsv のファイルを選んでください。',
                 csvParseError: 'CSVの解析に失敗しました。始点と終点の列を指定してください。',
-                csvEmptyError: 'CSVファイルにデータ行がありません。',
-                loadError: 'データセットの読み込みに失敗しました。インターネット接続を確認してください。',
-                loginRequired: '{{action}}するにはログインしてください。',
-                saveSuccess: 'プロジェクトを保存しました！',
+                csvEmptyError: 'データ行がありません。1行目に列名、2行目以降にデータを入れてください。',
+                datasetLoadError: 'データセットの読み込みに失敗しました。インターネット接続を確認してください。',
+                projectDataError: 'このプロジェクトは読み込めない形式です。',
                 loadSuccess: 'プロジェクトを読み込みました！',
-                deleteSuccess: 'プロジェクトを削除しました。',
-                btnLoadFile: 'データファイルの読込',
                 btnLoadProject: 'プロジェクトの読込',
                 btnSaveProject: 'プロジェクトの保存',
-                btnExport: 'エクスポート',
-                datasetLoadError: 'データセットの読み込みに失敗しました。インターネット接続を確認してください。',
+                btnShare: 'シェア',
+                shareTooLarge: 'このグラフは大きすぎるためシェアできません（ノードとエッジの合計が{{max}}まで。現在は{{count}}）。',
+                shareLibUnavailable: 'シェアの準備ができませんでした。ページを再読み込みして、もう一度お試しください。',
+                processingShare: 'シェアを作成中です',
+                tabData: 'データ',
+                tabMapping: 'マッピング',
+                tabStyle: 'スタイル',
+                tabAnnotate: '注釈',
+                tabExport: '書き出し',
+                settingsTabSelect: '設定のタブを選ぶ',
+                settingsTabList: 'チャートの設定',
+                dataUpload: 'アップロード',
+                dropPrimary: 'GEXF / GraphML / CSV / TSV をここにドロップ',
+                dropSecondary: 'またはクリックして選択',
+                dataPaste: '表を貼り付け',
+                dataPasteHelp: 'Excel などからコピーしたエッジリスト（始点・終点・重み）を貼り付けて、グラフを作れます。',
+                csvPastePlaceholder: 'source,target,weight',
+                pasteApplyBtn: '列を指定して読み込む',
+                pasteSampleBtn: 'サンプルの表（共起ネットワーク）で試す',
+                dataLoaded: '読込済みデータ',
+                badgeSample: 'サンプル',
+                badgeUpload: 'アップロード',
+                badgePaste: '貼り付け',
+                badgeProject: 'プロジェクト',
+                pastedDataName: '貼り付けたデータ',
+                attributesLine: 'ノードの属性: {{list}}',
+                dataFormat: 'データ形式',
+                dataFormatHelp: 'GEXF（.gexf）、GraphML（.graphml）、エッジリストの CSV / TSV に対応しています。CSV は読み込むときに始点・終点・重みの列を指定します。',
                 nodeGroupLabel: 'ノード',
                 edgeGroupLabel: 'エッジ',
-                edgeColorLabel: '色:',
-                edgeSizeLabel: '太さ:',
-                edgeLabelLabel: 'ラベル:',
+                colorLabel: '色',
+                scaleLabel: '色の尺度',
+                sizeLabel: 'サイズ',
+                labelLabel: 'ラベル',
+                edgeSizeLabel: '太さ',
+                layoutGroupLabel: 'レイアウト',
+                layoutLabel: '配置',
+                easingLabel: 'イージング',
                 graphGroupLabel: 'グラフ',
-                directedLabel: '向き:',
+                directedLabel: '向き',
                 directedOption: '有向',
                 undirectedOption: '無向',
-                arrowLabel: '矢印',
-                curveLabel: '線:',
+                arrowLabel: '矢印を表示',
+                curveLabel: '線の形',
                 straightOption: '直線',
-                bgLabel: '背景:',
+                bgLabel: '背景',
                 bgWhite: '白',
                 bgLight: '淡色',
                 bgDark: '暗色',
-                scaleLabel: '尺度:',
                 scaleAuto: '自動',
                 scaleCategorical: 'カテゴリ',
                 scaleSequential: '連続',
-                paletteLabel: 'パレット:',
+                paletteLabel: '色のパレット',
                 paletteOkabe: '色覚安全',
-                sizeMinLabel: '最小:',
-                sizeMaxLabel: '最大:',
-                labelModeLabel: '表示:',
+                sizeMinLabel: 'サイズ最小',
+                sizeMaxLabel: 'サイズ最大',
+                labelModeLabel: 'ラベルの表示',
                 labelAll: 'すべて',
-                labelTop: '上位',
+                labelTop: '上位N件',
                 labelSelected: '選択時',
                 labelNone: 'なし',
-                labelTopN: 'N:',
-                annotateGroupLabel: '注釈',
-                titleLabel: 'タイトル:',
-                sourceLabel: '出典:',
-                titlePlaceholder: '図のタイトル',
-                sourcePlaceholder: '出典・注記',
-                pasteCsvBtn: 'CSVを貼り付け',
-                fitBtn: 'フィット',
+                labelTopN: '件数 N',
+                annotateTitle: 'タイトル',
+                annotateTitlePlaceholder: 'チャートタイトル',
+                annotateSource: '出典',
+                annotateSourcePlaceholder: 'データソース名',
+                annotateSourceUrl: '出典URL',
+                legendPosition: '凡例の位置',
+                legendNone: 'なし',
+                legendTopRight: '右上',
+                legendBottomRight: '右下',
+                exportImage: '画像',
+                exportHelp: 'PNG はタイトル・凡例・出典を含みます。SVG はグラフ本体です。',
+                resetBtn: 'リセット',
                 summaryEmpty: 'グラフ未読込',
-                summaryFilled: '{{nodes}}ノード · {{edges}}エッジ · {{direction}}',
+                summaryFilled: '{{nodes}}ノード / {{edges}}エッジ / {{direction}}',
                 noneOption: '(なし)',
                 defaultOption: '(既定)',
                 csvModalTitle: 'CSVの列対応',
-                csvModalHelp: '始点と終点の列を指定してください。Excelから表を貼り付けることもできます。',
-                csvPastePlaceholder: 'source,target,weight または Excelから貼り付け',
+                csvModalHelp: '始点と終点の列を指定してください。',
                 mapSource: '始点',
                 mapTarget: '終点',
                 mapWeight: '重み',
@@ -89,8 +140,6 @@ i18next.init({
                 mapDirected: '有向グラフ',
                 csvApply: 'グラフを作成',
                 cancel: 'キャンセル',
-                exportTitle: 'エクスポート',
-                exportHelp: 'PNGはタイトル・凡例・出典を含みます。SVGはグラフ本体です。',
                 largeGraphWarning: 'ノードまたはエッジが多いため、描画が遅くなることがあります。',
                 aggregatedNote: '重複エッジを{{count}}件集約しました。',
                 processingExport: '書き出し中です',
@@ -110,70 +159,95 @@ i18next.init({
         en: {
             translation: {
                 pageTitle: 'Cytoscape Network Visualization',
-                layoutLabel: 'Layout:',
-                easingLabel: 'Easing:',
-                colorLabel: 'Color:',
-                sizeLabel: 'Size:',
-                labelLabel: 'Label:',
-                sampleLabel: 'Sample Dataset:',
                 parseError: 'Failed to parse graph data',
-                uploadError: 'Unsupported file format. Please upload .gexf, .graphml, or .csv files.',
+                uploadError: 'Unsupported file format. Please choose a .gexf, .graphml, .csv or .tsv file.',
                 csvParseError: 'Failed to parse CSV. Please choose source and target columns.',
-                csvEmptyError: 'The CSV file contains no data rows.',
-                loadError: 'Failed to load dataset. Please check your internet connection.',
-                loginRequired: 'Please log in to {{action}}.',
-                saveSuccess: 'Project saved successfully!',
+                csvEmptyError: 'There are no data rows. Put column names on the first line and data below it.',
+                datasetLoadError: 'Failed to load dataset. Please check your internet connection.',
+                projectDataError: 'This project is in a format that cannot be loaded.',
                 loadSuccess: 'Project loaded!',
-                deleteSuccess: 'Project deleted.',
-                btnLoadFile: 'Load Data File',
                 btnLoadProject: 'Load Project',
                 btnSaveProject: 'Save Project',
-                btnExport: 'Export',
-                datasetLoadError: 'Failed to load dataset. Please check your internet connection.',
+                btnShare: 'Share',
+                shareTooLarge: 'This graph is too large to share (up to {{max}} nodes and edges in total; it has {{count}}).',
+                shareLibUnavailable: 'Sharing could not be prepared. Please reload the page and try again.',
+                processingShare: 'Creating share…',
+                tabData: 'Data',
+                tabMapping: 'Mapping',
+                tabStyle: 'Style',
+                tabAnnotate: 'Annotate',
+                tabExport: 'Export',
+                settingsTabSelect: 'Select a tab',
+                settingsTabList: 'Chart settings',
+                dataUpload: 'Upload',
+                dropPrimary: 'Drop GEXF / GraphML / CSV / TSV here',
+                dropSecondary: 'or click to select',
+                dataPaste: 'Paste a table',
+                dataPasteHelp: 'Paste an edge list (source, target, weight) copied from Excel or another spreadsheet to build a graph.',
+                csvPastePlaceholder: 'source,target,weight',
+                pasteApplyBtn: 'Choose columns and load',
+                pasteSampleBtn: 'Try the sample table (co-occurrence)',
+                dataLoaded: 'Loaded data',
+                badgeSample: 'Sample',
+                badgeUpload: 'Upload',
+                badgePaste: 'Pasted',
+                badgeProject: 'Project',
+                pastedDataName: 'Pasted data',
+                attributesLine: 'Node attributes: {{list}}',
+                dataFormat: 'Data format',
+                dataFormatHelp: 'Supports GEXF (.gexf), GraphML (.graphml) and edge-list CSV / TSV. For CSV you choose the source, target and weight columns when loading.',
                 nodeGroupLabel: 'Node',
                 edgeGroupLabel: 'Edge',
-                edgeColorLabel: 'Color:',
-                edgeSizeLabel: 'Width:',
-                edgeLabelLabel: 'Label:',
+                colorLabel: 'Color',
+                scaleLabel: 'Color scale',
+                sizeLabel: 'Size',
+                labelLabel: 'Label',
+                edgeSizeLabel: 'Width',
+                layoutGroupLabel: 'Layout',
+                layoutLabel: 'Layout',
+                easingLabel: 'Easing',
                 graphGroupLabel: 'Graph',
-                directedLabel: 'Direction:',
+                directedLabel: 'Direction',
                 directedOption: 'Directed',
                 undirectedOption: 'Undirected',
-                arrowLabel: 'Arrows',
-                curveLabel: 'Edges:',
+                arrowLabel: 'Show arrows',
+                curveLabel: 'Edge shape',
                 straightOption: 'Straight',
-                bgLabel: 'Background:',
+                bgLabel: 'Background',
                 bgWhite: 'White',
                 bgLight: 'Light',
                 bgDark: 'Dark',
-                scaleLabel: 'Scale:',
                 scaleAuto: 'Auto',
                 scaleCategorical: 'Categorical',
                 scaleSequential: 'Sequential',
-                paletteLabel: 'Palette:',
+                paletteLabel: 'Color palette',
                 paletteOkabe: 'Colorblind-safe',
-                sizeMinLabel: 'Min:',
-                sizeMaxLabel: 'Max:',
-                labelModeLabel: 'Show:',
+                sizeMinLabel: 'Min size',
+                sizeMaxLabel: 'Max size',
+                labelModeLabel: 'Show labels',
                 labelAll: 'All',
                 labelTop: 'Top N',
                 labelSelected: 'Selected',
                 labelNone: 'None',
-                labelTopN: 'N:',
-                annotateGroupLabel: 'Annotate',
-                titleLabel: 'Title:',
-                sourceLabel: 'Source:',
-                titlePlaceholder: 'Chart title',
-                sourcePlaceholder: 'Source / notes',
-                pasteCsvBtn: 'Paste CSV',
-                fitBtn: 'Fit',
+                labelTopN: 'N',
+                annotateTitle: 'Title',
+                annotateTitlePlaceholder: 'Chart title',
+                annotateSource: 'Source',
+                annotateSourcePlaceholder: 'Data source name',
+                annotateSourceUrl: 'Source URL',
+                legendPosition: 'Legend position',
+                legendNone: 'None',
+                legendTopRight: 'Top right',
+                legendBottomRight: 'Bottom right',
+                exportImage: 'Image',
+                exportHelp: 'PNG includes the title, legend and source. SVG is the graph only.',
+                resetBtn: 'Reset',
                 summaryEmpty: 'No graph loaded',
-                summaryFilled: '{{nodes}} nodes · {{edges}} edges · {{direction}}',
+                summaryFilled: '{{nodes}} nodes / {{edges}} edges / {{direction}}',
                 noneOption: '(None)',
                 defaultOption: '(Default)',
                 csvModalTitle: 'Map CSV columns',
-                csvModalHelp: 'Choose source and target columns. You can also paste a table from Excel.',
-                csvPastePlaceholder: 'source,target,weight or paste from Excel',
+                csvModalHelp: 'Choose the source and target columns.',
                 mapSource: 'Source',
                 mapTarget: 'Target',
                 mapWeight: 'Weight',
@@ -181,8 +255,6 @@ i18next.init({
                 mapDirected: 'Directed graph',
                 csvApply: 'Create graph',
                 cancel: 'Cancel',
-                exportTitle: 'Export',
-                exportHelp: 'PNG includes title, legend, and source. SVG is the graph only.',
                 largeGraphWarning: 'This graph is large and may render slowly.',
                 aggregatedNote: 'Aggregated {{count}} duplicate edges.',
                 processingExport: 'Exporting…',
@@ -205,68 +277,93 @@ i18next.init({
 });
 
 function applyI18n() {
+    document.documentElement.lang = currentLang();
     document.querySelectorAll('[data-i18n]').forEach((el) => {
         el.textContent = i18next.t(el.getAttribute('data-i18n'));
     });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
         el.setAttribute('placeholder', i18next.t(el.getAttribute('data-i18n-placeholder')));
     });
+    document.querySelectorAll('[data-i18n-aria-label]').forEach((el) => {
+        el.setAttribute('aria-label', i18next.t(el.getAttribute('data-i18n-aria-label')));
+    });
     const pageTitle = document.getElementById('pageTitle');
     if (pageTitle) pageTitle.textContent = i18next.t('pageTitle');
+}
+
+function currentLang() {
+    return String(i18next.language || '').startsWith('ja') ? 'ja' : 'en';
+}
+
+// Tabs of the setting sidebar: the shared controller, or a small one of our
+// own when the shared script did not load.
+function mountSidebar() {
+    const root = document.getElementById('dvz-sidebar');
+    if (!root) return null;
+    if (typeof window.DVZSettingSidebar?.mount === 'function') {
+        try {
+            return window.DVZSettingSidebar.mount({ root, defaultTabId: 'tab-data' });
+        } catch (error) {
+            console.warn('[cytoscape] shared setting sidebar mount failed; using the fallback', error);
+        }
+    }
+    const tabs = [...root.querySelectorAll('[data-dvz-setting-tab]')];
+    const panels = [...root.querySelectorAll('[data-dvz-setting-panel]')];
+    const select = root.querySelector('[data-dvz-setting-tab-select]');
+    const tabList = root.querySelector('[data-dvz-setting-tabs]');
+    if (tabList) tabList.setAttribute('role', 'tablist');
+    const activate = (tabId, focus) => {
+        tabs.forEach((tab) => {
+            const active = tab.dataset.tab === tabId;
+            tab.setAttribute('role', 'tab');
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+            tab.setAttribute('aria-controls', tab.dataset.tab);
+            tab.setAttribute('tabindex', active ? '0' : '-1');
+            if (active && focus) tab.focus();
+        });
+        panels.forEach((panel) => {
+            const active = panel.id === tabId;
+            panel.setAttribute('role', 'tabpanel');
+            panel.hidden = !active;
+            panel.classList.toggle('hidden', !active);
+        });
+        if (select) select.value = tabId;
+    };
+    tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => activate(tab.dataset.tab));
+        tab.addEventListener('keydown', (event) => {
+            const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+            let next = null;
+            if (step) next = tabs[(index + step + tabs.length) % tabs.length];
+            if (event.key === 'Home') next = tabs[0];
+            if (event.key === 'End') next = tabs[tabs.length - 1];
+            if (!next) return;
+            event.preventDefault();
+            activate(next.dataset.tab, true);
+        });
+    });
+    if (select) select.addEventListener('change', () => activate(select.value));
+    activate('tab-data');
+    return { activate };
 }
 
 document.addEventListener('DOMContentLoaded', function () {
     applyI18n();
 
+    if (typeof window.DVZEditorShell?.mount === 'function') {
+        try {
+            window.DVZEditorShell.mount({ appSelector: '.dvz-app', headerSelector: 'dataviz-tool-header' });
+        } catch (error) {
+            console.warn('[cytoscape] shared editor shell mount failed', error);
+        }
+    }
+    mountSidebar();
+
     const cy = cytoscape({
         container: document.getElementById('cy'),
-        elements: [
-            { data: { id: 'a', label: 'Node A', category: 'A', score: 10 } },
-            { data: { id: 'b', label: 'Node B', category: 'A', score: 20 } },
-            { data: { id: 'c', label: 'Node C', category: 'B', score: 30 } },
-            { data: { id: 'd', label: 'Node D', category: 'B', score: 40 } },
-            { data: { id: 'e', label: 'Node E', category: 'C', score: 50 } },
-            { data: { id: 'f', label: 'Node F', category: 'C', score: 60 } },
-            { data: { id: 'g', label: 'Node G', category: 'C', score: 70 } },
-            { data: { source: 'a', target: 'b' } },
-            { data: { source: 'a', target: 'c' } },
-            { data: { source: 'a', target: 'd' } },
-            { data: { source: 'b', target: 'e' } },
-            { data: { source: 'b', target: 'f' } },
-            { data: { source: 'c', target: 'g' } }
-        ],
-        style: [
-            {
-                selector: 'node',
-                style: {
-                    'background-color': '#666',
-                    'label': 'data(label)',
-                    'color': '#fff',
-                    'font-size': '12px',
-                    'text-valign': 'center',
-                    'text-halign': 'center',
-                    'width': 30,
-                    'height': 30,
-                    'text-outline-width': 2,
-                    'text-outline-color': '#666'
-                }
-            },
-            {
-                selector: 'edge',
-                style: {
-                    'width': 2,
-                    'line-color': '#ccc',
-                    'target-arrow-color': '#ccc',
-                    'target-arrow-shape': 'none',
-                    'curve-style': 'bezier'
-                }
-            },
-            {
-                selector: '.faded',
-                style: { 'opacity': 0.12 }
-            }
-        ],
-        layout: { name: 'cose', animate: false }
+        elements: [],
+        style: BASE_STYLESHEET,
+        layout: { name: 'preset' }
     });
 
     const els = {
@@ -290,15 +387,24 @@ document.addEventListener('DOMContentLoaded', function () {
         arrows: document.getElementById('arrow-toggle'),
         curve: document.getElementById('curve-select'),
         background: document.getElementById('background-select'),
-        title: document.getElementById('chart-title-input'),
-        source: document.getElementById('chart-source-input'),
+        title: document.getElementById('annotate-title'),
+        source: document.getElementById('annotate-source'),
+        sourceUrl: document.getElementById('annotate-source-url'),
+        legendPosition: document.getElementById('legend-position'),
         sample: document.getElementById('sample-dataset-select'),
         fileUpload: document.getElementById('file-upload'),
+        dropzone: document.getElementById('dvz-dropzone'),
+        pasteApply: document.getElementById('paste-apply-btn'),
         summary: document.getElementById('graph-summary'),
+        attributes: document.getElementById('graph-attributes'),
+        datasetBadge: document.getElementById('dataset-badge'),
+        datasetName: document.getElementById('dataset-name'),
+        chartArea: document.getElementById('chart-area'),
         chartTitle: document.getElementById('chart-title'),
         chartSource: document.getElementById('chart-source'),
         legend: document.getElementById('legend'),
         tooltip: document.getElementById('tooltip'),
+        resetBtn: document.getElementById('viz-reset-btn'),
         csvModal: document.getElementById('csv-modal'),
         csvPaste: document.getElementById('csv-paste'),
         mapSource: document.getElementById('map-source'),
@@ -306,28 +412,42 @@ document.addEventListener('DOMContentLoaded', function () {
         mapWeight: document.getElementById('map-weight'),
         mapAggregate: document.getElementById('map-aggregate'),
         mapDirected: document.getElementById('map-directed'),
-        csvPreview: document.getElementById('csv-preview'),
-        exportModal: document.getElementById('export-modal')
+        csvPreview: document.getElementById('csv-preview')
     };
 
     let autoEncodeOnNextLoad = true;
     let currentProjectId = null;
     let currentProjectName = null;
-    let pinnedNode = null;
-    let lastLegendModel = null;
+    let legendModel = null;
+    // What is loaded: { kind: 'sample' | 'upload' | 'paste' | 'project', name }.
+    let dataset = null;
+    // The table waiting in the CSV column modal: { rows, info }.
+    let pendingCsv = null;
+    // True once the user started a load or a project was restored, so a late
+    // start-up sample does not overwrite it.
+    let userDataLoaded = false;
 
+    // Samples bundled with the tool (the header's sample picker has its own
+    // catalog). `name` becomes the initial chart title.
     const sampleDatasets = {
-        eurosis: 'data/samples/eurosis.gexf',
-        diseasome: 'data/samples/diseasome.gexf',
-        celegans: 'data/samples/celegans.gexf',
-        java: 'data/samples/java.gexf',
-        lesmis: 'data/samples/les-miserables.gexf',
-        powergrid: 'data/samples/power-grid.gexf',
-        got: 'data/samples/game-of-thrones.graphml',
-        marvel: 'data/samples/marvel.graphml',
-        quakers: 'data/samples/quakers.graphml',
-        cooccurrence: 'data/samples/cooccurrence.csv'
+        eurosis: { url: 'data/samples/eurosis.gexf', name: 'EuroSiS' },
+        diseasome: { url: 'data/samples/diseasome.gexf', name: 'Diseasome' },
+        celegans: { url: 'data/samples/celegans.gexf', name: 'C. Elegans' },
+        java: { url: 'data/samples/java.gexf', name: 'Java Dependencies' },
+        lesmis: { url: 'data/samples/les-miserables.gexf', name: 'Les Misérables' },
+        powergrid: { url: 'data/samples/power-grid.gexf', name: 'Power Grid' },
+        got: { url: 'data/samples/game-of-thrones.graphml', name: 'Game of Thrones' },
+        marvel: { url: 'data/samples/marvel.graphml', name: 'Marvel Universe' },
+        quakers: { url: 'data/samples/quakers.graphml', name: 'Quakers (17th Century)' },
+        cooccurrence: { url: 'data/samples/cooccurrence.csv', name: 'Tezuka Co-occurrence' }
     };
+
+    const legendLabels = () => ({
+        nodeColor: i18next.t('legendNodeColor'),
+        nodeSize: i18next.t('legendNodeSize'),
+        edgeColor: i18next.t('legendEdgeColor'),
+        more: (count) => i18next.t('legendMore', { count })
+    });
 
     function escapeHtml(value) {
         return String(value)
@@ -337,44 +457,10 @@ document.addEventListener('DOMContentLoaded', function () {
             .replace(/"/g, '&quot;');
     }
 
-    function backgroundColor() {
-        if (els.background.value === 'dark') return '#1b1f24';
-        if (els.background.value === 'light') return '#f4f4f9';
-        return '#ffffff';
-    }
-
-    function isDirected() {
-        return els.directed.value === 'directed';
-    }
-
-    function arrowsEnabled() {
-        return els.arrows.checked && els.curve.value !== 'haystack';
-    }
-
-    function getInterpolator(palette) {
-        const key = SEQUENTIAL_PALETTES[palette];
-        if (key && typeof d3 !== 'undefined' && typeof d3[key] === 'function') return d3[key];
-        if (typeof d3 !== 'undefined' && typeof d3.interpolateBlues === 'function') return d3.interpolateBlues;
-        return null;
-    }
-
-    function collectValues(collection, attr) {
-        const values = [];
-        collection.forEach((ele) => {
-            const v = ele.data(attr);
-            if (v !== undefined && v !== null && String(v) !== '') values.push(v);
-        });
-        return values;
-    }
-
-    function resolvedScale(selectEl, collection, attr) {
-        if (!attr) return 'categorical';
-        if (selectEl.value === 'categorical' || selectEl.value === 'sequential') return selectEl.value;
-        return inferScaleType(collectValues(collection, attr));
-    }
+    // ── Settings and annotation (read from / written to the sidebar) ──
 
     function getSettings() {
-        return {
+        return normalizeSettings({
             layout: els.layout.value,
             easing: els.easing.value,
             directed: els.directed.value,
@@ -385,19 +471,17 @@ document.addEventListener('DOMContentLoaded', function () {
             nodeColorScale: els.nodeColorScale.value,
             nodePalette: els.nodePalette.value,
             nodeSize: els.nodeSize.value,
-            nodeSizeMin: Number(els.nodeSizeMin.value) || 20,
-            nodeSizeMax: Number(els.nodeSizeMax.value) || 80,
+            nodeSizeMin: els.nodeSizeMin.value,
+            nodeSizeMax: els.nodeSizeMax.value,
             nodeLabel: els.nodeLabel.value,
             labelMode: els.labelMode.value,
-            labelTopN: Number(els.labelTopN.value) || 20,
+            labelTopN: els.labelTopN.value,
             edgeColor: els.edgeColor.value,
             edgeColorScale: els.edgeColorScale.value,
             edgePalette: els.edgePalette.value,
             edgeSize: els.edgeSize.value,
-            edgeLabel: els.edgeLabel.value,
-            title: els.title.value,
-            source: els.source.value
-        };
+            edgeLabel: els.edgeLabel.value
+        });
     }
 
     function applySettings(settings) {
@@ -426,18 +510,31 @@ document.addEventListener('DOMContentLoaded', function () {
         assign(els.edgePalette, settings.edgePalette);
         assign(els.edgeSize, settings.edgeSize);
         assign(els.edgeLabel, settings.edgeLabel);
-        if (settings.title != null) els.title.value = settings.title;
-        if (settings.source != null) els.source.value = settings.source;
+    }
+
+    function getAnnotation() {
+        return {
+            title: els.title.value,
+            source: els.source.value,
+            sourceUrl: els.sourceUrl.value,
+            legendPosition: normalizeLegendPosition(els.legendPosition.value)
+        };
+    }
+
+    function setAnnotation(annotation) {
+        els.title.value = annotation.title || '';
+        els.source.value = annotation.source || '';
+        els.sourceUrl.value = annotation.sourceUrl || '';
+        els.legendPosition.value = normalizeLegendPosition(annotation.legendPosition);
     }
 
     function captureState() {
-        return {
-            version: 1,
-            chartType: 'cytoscape',
-            data: cy.json(),
-            settings: getSettings()
-        };
+        // The stylesheet is rebuilt from the settings on restore, so it is not saved.
+        const { style: _style, ...graph } = cy.json();
+        return buildProjectData(graph, getSettings(), toStoredAnnotation(getAnnotation()));
     }
+
+    // ── Attributes and metrics ──
 
     function populateSelect(select, values, firstLabel) {
         const current = select.value;
@@ -471,6 +568,13 @@ document.addEventListener('DOMContentLoaded', function () {
         populateSelect(els.edgeColor, [...edgeAttributes], i18next.t('noneOption'));
         populateSelect(els.edgeSize, [...edgeAttributes], i18next.t('noneOption'));
         populateSelect(els.edgeLabel, [...edgeAttributes], i18next.t('noneOption'));
+
+        const names = [...nodeAttributes];
+        const shown = names.slice(0, 5).join(', ');
+        const rest = names.length > 5 ? ` +${names.length - 5}` : '';
+        els.attributes.textContent = names.length
+            ? i18next.t('attributesLine', { list: shown + rest, interpolation: { escapeValue: false } })
+            : '';
     }
 
     function computeDegreeOnly() {
@@ -494,7 +598,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (nodeCount > 3000 || edgeCount > 20000) return;
 
         try {
-            const directed = isDirected();
+            const directed = settingsDirected(getSettings());
             const graph = new graphology({
                 type: directed ? 'directed' : 'undirected',
                 multi: false,
@@ -549,223 +653,22 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
         els.labelMode.value = cy.nodes().length > 80 ? 'top' : 'all';
-        els.labelTopN.disabled = els.labelMode.value !== 'top';
     }
 
-    function nodeLabelText(node) {
-        const attr = els.nodeLabel.value;
-        if (attr && node.data(attr) !== undefined) return String(node.data(attr));
-        return String(node.data('label') || node.id());
-    }
+    // ── Drawing ──
 
-    function labelVisibleIds() {
-        const mode = els.labelMode.value;
-        if (mode === 'none') return new Set();
-        if (mode === 'all') return new Set(cy.nodes().map((n) => n.id()));
-        if (mode === 'selected') {
-            const ids = new Set();
-            if (pinnedNode) {
-                pinnedNode.closedNeighborhood('node').forEach((n) => ids.add(n.id()));
-            }
-            cy.$('node:selected').forEach((n) => ids.add(n.id()));
-            return ids;
-        }
-        const n = Math.max(1, Number(els.labelTopN.value) || 20);
-        const sizeAttr = els.nodeSize.value || 'degree';
-        return new Set(
-            cy.nodes()
-                .toArray()
-                .sort((a, b) => (Number(b.data(sizeAttr)) || 0) - (Number(a.data(sizeAttr)) || 0))
-                .slice(0, n)
-                .map((node) => node.id())
-        );
-    }
-
-    function colorFor(value, scale, paletteName, extent, categoryMap) {
-        if (scale === 'sequential') {
-            const interpolator = getInterpolator(paletteName);
-            return sequentialColor(interpolator, Number(value), extent.min, extent.max);
-        }
-        const palette = CATEGORICAL_PALETTES[paletteName] || CATEGORICAL_PALETTES.category10;
-        return pickCategoryColor(value, categoryMap, palette);
-    }
-
-    function updateNodeStyle() {
-        const colorAttr = els.nodeColor.value;
-        const sizeAttr = els.nodeSize.value;
-        const sizeMin = Number(els.nodeSizeMin.value) || 20;
-        const sizeMax = Number(els.nodeSizeMax.value) || 80;
-        const visibleLabels = labelVisibleIds();
-        const dark = els.background.value === 'dark';
-        const categoryMap = new Map();
-        const colorScale = resolvedScale(els.nodeColorScale, cy.nodes(), colorAttr);
-        const colorExtent = numericExtent(collectValues(cy.nodes(), colorAttr));
-        const sizeExtent = numericExtent(collectValues(cy.nodes(), sizeAttr));
-
-        cy.nodes().forEach((node) => {
-            const data = node.data();
-            const style = {
-                'background-color': '#666',
-                'width': 30,
-                'height': 30,
-                'label': visibleLabels.has(node.id()) ? nodeLabelText(node) : '',
-                'font-size': '12px',
-                'color': dark ? '#f3f4f6' : '#fff',
-                'text-outline-color': '#666',
-                'text-outline-width': 2
-            };
-
-            if (colorAttr && data[colorAttr] !== undefined && data[colorAttr] !== '') {
-                const color = colorFor(data[colorAttr], colorScale, els.nodePalette.value, colorExtent, categoryMap);
-                style['background-color'] = color;
-                style['text-outline-color'] = color;
-            }
-
-            if (sizeAttr && data[sizeAttr] !== undefined) {
-                const val = Number(data[sizeAttr]);
-                if (!Number.isNaN(val)) {
-                    const size = scaleLinear(val, sizeExtent.min, sizeExtent.max, sizeMin, sizeMax);
-                    style.width = size;
-                    style.height = size;
-                }
-            }
-
-            node.style(style);
-        });
-
-        lastLegendModel = lastLegendModel || {};
-        lastLegendModel.nodeColor = colorAttr
-            ? { attr: colorAttr, scale: colorScale, palette: els.nodePalette.value, extent: colorExtent, map: categoryMap }
-            : null;
-        lastLegendModel.nodeSize = sizeAttr ? { attr: sizeAttr, min: sizeMin, max: sizeMax, extent: sizeExtent } : null;
-    }
-
-    function updateEdgeStyle() {
-        const colorAttr = els.edgeColor.value;
-        const sizeAttr = els.edgeSize.value;
-        const labelAttr = els.edgeLabel.value;
-        const curve = els.curve.value;
-        const showArrows = arrowsEnabled();
-        const categoryMap = new Map();
-        const colorScale = resolvedScale(els.edgeColorScale, cy.edges(), colorAttr);
-        const colorExtent = numericExtent(collectValues(cy.edges(), colorAttr));
-        const sizeExtent = numericExtent(collectValues(cy.edges(), sizeAttr));
-
-        cy.edges().forEach((edge) => {
-            const data = edge.data();
-            const style = {
-                width: 2,
-                'line-color': '#ccc',
-                'target-arrow-color': '#ccc',
-                'target-arrow-shape': showArrows ? 'triangle' : 'none',
-                'curve-style': curve,
-                label: '',
-                'font-size': '10px',
-                'text-rotation': 'autorotate',
-                color: '#444'
-            };
-
-            if (colorAttr && data[colorAttr] !== undefined && data[colorAttr] !== '') {
-                const color = colorFor(data[colorAttr], colorScale, els.edgePalette.value, colorExtent, categoryMap);
-                style['line-color'] = color;
-                style['target-arrow-color'] = color;
-            }
-
-            if (sizeAttr && data[sizeAttr] !== undefined) {
-                const val = Number(data[sizeAttr]);
-                if (!Number.isNaN(val)) {
-                    style.width = scaleLinear(val, sizeExtent.min, sizeExtent.max, 1, 10);
-                }
-            }
-
-            if (labelAttr && data[labelAttr] !== undefined) {
-                style.label = String(data[labelAttr]);
-            }
-
-            edge.style(style);
-        });
-
-        lastLegendModel = lastLegendModel || {};
-        lastLegendModel.edgeColor = colorAttr
-            ? { attr: colorAttr, scale: colorScale, palette: els.edgePalette.value, extent: colorExtent, map: categoryMap }
-            : null;
+    function updateAnnotations() {
+        const annotation = getAnnotation();
+        renderTitle(els.chartTitle, annotation.title);
+        renderSource(els.chartSource, buildSourceView(annotation.source, annotation.sourceUrl, currentLang()));
+        cy.resize();
     }
 
     function updateLegend() {
-        const model = lastLegendModel || {};
-        const blocks = [];
-
-        function categoryItems(map) {
-            const items = [...map.entries()];
-            const extra = Math.max(0, items.length - 12);
-            return { items: items.slice(0, 12), extra };
-        }
-
-        if (model.nodeColor) {
-            const { attr, scale, palette, extent, map } = model.nodeColor;
-            let body = '';
-            if (scale === 'sequential') {
-                const interpolator = getInterpolator(palette);
-                const start = sequentialColor(interpolator, extent.min, extent.min, extent.max);
-                const end = sequentialColor(interpolator, extent.max, extent.min, extent.max);
-                body = `<div class="legend-gradient" style="background:linear-gradient(to right, ${start}, ${end})"></div>
-                    <div class="legend-extent"><span>${escapeHtml(extent.min)}</span><span>${escapeHtml(extent.max)}</span></div>`;
-            } else {
-                const { items, extra } = categoryItems(map);
-                body = items.map(([label, color]) =>
-                    `<div class="legend-item"><span class="legend-swatch" style="background:${color}"></span>${escapeHtml(label)}</div>`
-                ).join('');
-                if (extra) body += `<div class="legend-item">${i18next.t('legendMore', { count: extra })}</div>`;
-            }
-            blocks.push(`<div class="legend-block"><div class="legend-title">${i18next.t('legendNodeColor')} · ${escapeHtml(attr)}</div>${body}</div>`);
-        }
-
-        if (model.nodeSize) {
-            const { attr, min, max, extent } = model.nodeSize;
-            const sizeBody = `<div class="legend-size-row">
-                <span class="legend-size-dot" style="width:${Math.max(8, min / 2)}px;height:${Math.max(8, min / 2)}px"></span>
-                <span>${escapeHtml(extent.min)}</span>
-                <span class="legend-size-dot" style="width:${Math.min(22, max / 3)}px;height:${Math.min(22, max / 3)}px"></span>
-                <span>${escapeHtml(extent.max)}</span>
-            </div>`;
-            blocks.push(`<div class="legend-block"><div class="legend-title">${i18next.t('legendNodeSize')} · ${escapeHtml(attr)}</div>${sizeBody}</div>`);
-        }
-
-        if (model.edgeColor) {
-            const { attr, scale, palette, extent, map } = model.edgeColor;
-            let body = '';
-            if (scale === 'sequential') {
-                const interpolator = getInterpolator(palette);
-                const start = sequentialColor(interpolator, extent.min, extent.min, extent.max);
-                const end = sequentialColor(interpolator, extent.max, extent.min, extent.max);
-                body = `<div class="legend-gradient" style="background:linear-gradient(to right, ${start}, ${end})"></div>
-                    <div class="legend-extent"><span>${escapeHtml(extent.min)}</span><span>${escapeHtml(extent.max)}</span></div>`;
-            } else {
-                const { items, extra } = categoryItems(map);
-                body = items.map(([label, color]) =>
-                    `<div class="legend-item"><span class="legend-swatch" style="background:${color}"></span>${escapeHtml(label)}</div>`
-                ).join('');
-                if (extra) body += `<div class="legend-item">${i18next.t('legendMore', { count: extra })}</div>`;
-            }
-            blocks.push(`<div class="legend-block"><div class="legend-title">${i18next.t('legendEdgeColor')} · ${escapeHtml(attr)}</div>${body}</div>`);
-        }
-
-        if (blocks.length === 0) {
-            els.legend.hidden = true;
-            els.legend.innerHTML = '';
-            return;
-        }
-        els.legend.hidden = false;
-        els.legend.innerHTML = blocks.join('');
-    }
-
-    function updateAnnotations() {
-        const title = els.title.value.trim();
-        const source = els.source.value.trim();
-        els.chartTitle.hidden = !title;
-        els.chartTitle.textContent = title;
-        els.chartSource.hidden = !source;
-        els.chartSource.textContent = source;
+        renderLegend(els.legend, legendModel, {
+            labels: legendLabels(),
+            position: normalizeLegendPosition(els.legendPosition.value)
+        });
     }
 
     function updateSummary() {
@@ -776,47 +679,84 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
         els.summary.textContent = i18next.t('summaryFilled', {
-            nodes,
-            edges,
-            direction: i18next.t(isDirected() ? 'directedOption' : 'undirectedOption')
+            nodes: nodes.toLocaleString(),
+            edges: edges.toLocaleString(),
+            direction: i18next.t(settingsDirected(getSettings()) ? 'directedOption' : 'undirectedOption')
         });
     }
 
-    function updateBackground() {
-        document.body.classList.remove('bg-light', 'bg-dark');
-        if (els.background.value === 'light') document.body.classList.add('bg-light');
-        if (els.background.value === 'dark') document.body.classList.add('bg-dark');
-        cy.container().style.backgroundColor = backgroundColor();
+    function updateDataset() {
+        const kind = dataset && dataset.kind;
+        const labels = { sample: 'badgeSample', upload: 'badgeUpload', paste: 'badgePaste', project: 'badgeProject' };
+        els.datasetBadge.hidden = !labels[kind];
+        els.datasetBadge.textContent = labels[kind] ? i18next.t(labels[kind]) : '';
+        els.datasetBadge.className = `badge ${kind === 'sample' ? 'badge-sample' : 'badge-upload'}`;
+        els.datasetName.textContent = (dataset && dataset.name) || '';
+        els.datasetName.title = (dataset && dataset.name) || '';
     }
 
     function updateAllVisuals() {
-        els.labelTopN.disabled = els.labelMode.value !== 'top';
-        updateBackground();
-        updateNodeStyle();
-        updateEdgeStyle();
+        const settings = getSettings();
+        els.labelTopN.disabled = settings.labelMode !== 'top';
+        els.chartArea.classList.toggle('bg-dark', settings.background === 'dark');
+        legendModel = applyGraphStyle(cy, settings, { pinnedNode: interactions.pinnedNode() });
         updateLegend();
         updateAnnotations();
         updateSummary();
     }
 
+    const interactions = attachViewerInteractions(cy, {
+        tooltipEl: els.tooltip,
+        resetButton: els.resetBtn,
+        onPinChange: () => {
+            if (els.labelMode.value === 'selected') updateAllVisuals();
+        }
+    });
+
     function runLayout() {
-        cy.layout({
+        const layout = cy.layout({
             name: els.layout.value,
             animate: true,
             animationDuration: 1000,
             animationEasing: els.easing.value
-        }).run();
+        });
+        // A layout fits the graph itself, so there is no moved view to reset.
+        layout.one('layoutstop', () => interactions.fit());
+        layout.run();
     }
 
-    function highlightNeighborhood(node) {
-        cy.elements().addClass('faded');
-        node.closedNeighborhood().removeClass('faded');
+    // ── Loading data ──
+
+    // `info`: { kind, name, source, sourceUrl }. A newly loaded dataset gives
+    // the chart its title (the dataset's name); the source is filled only
+    // when the sample's metadata has one.
+    function setDataset(info) {
+        dataset = { kind: info.kind, name: info.name || '' };
+        setAnnotation({
+            title: info.name || '',
+            source: info.source || '',
+            sourceUrl: info.sourceUrl || '',
+            legendPosition: els.legendPosition.value || DEFAULT_LEGEND_POSITION
+        });
+        currentProjectId = null;
+        currentProjectName = null;
+        // The header keeps its own idea of the open project and would save over
+        // it (and republish its share) without asking. New data is a new project.
+        const toolHeader = document.querySelector('dataviz-tool-header');
+        if (toolHeader && typeof toolHeader.setProjectContext === 'function') {
+            toolHeader.setProjectContext({
+                sourceType: info.kind === 'sample' ? 'sample' : 'import',
+                sourceName: info.name || '',
+                canOverwrite: false
+            });
+        }
+        updateDataset();
+        updateAnnotations();
     }
 
     function afterGraphLoad(options = {}) {
         const { runLayoutAfter = true, fromCsv = false, skipMetrics = false } = options;
-        pinnedNode = null;
-        cy.elements().removeClass('faded');
+        interactions.clearPin();
         if (!skipMetrics) computeMetrics();
         extractAndPopulateAttributes();
         maybeAutoEncode(fromCsv);
@@ -825,7 +765,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (cy.nodes().length > 4000 || cy.edges().length > 20000) {
             showToast(i18next.t('largeGraphWarning'), 'info', 5000);
         }
-        requestAnimationFrame(() => cy.fit(undefined, 40));
+        requestAnimationFrame(() => interactions.fit());
     }
 
     function mountElements(nodes, edges) {
@@ -842,33 +782,30 @@ document.addEventListener('DOMContentLoaded', function () {
         cy.add(positioned.concat(edges));
     }
 
-    function loadCSVData(content, options = {}) {
+    // Returns true when the graph was built, false when the column modal was
+    // opened instead (the graph is built when the user confirms it).
+    function loadCSVData(content, info, options = {}) {
         const { interactive = false } = options;
         const rows = parseTable(content);
         if (rows.length < 2) {
-            alert(i18next.t('csvEmptyError'));
-            return;
+            showToast(i18next.t('csvEmptyError'), 'error', 5000);
+            return false;
         }
-        if (interactive) {
-            openCsvModal(content);
-            return;
+        const guessed = guessMapping(rows[0]);
+        if (interactive || guessed.sourceIdx < 0 || guessed.targetIdx < 0) {
+            openCsvModal(rows, info);
+            return false;
         }
-        const headers = rows[0];
-        const guessed = guessMapping(headers);
-        if (guessed.sourceIdx < 0 || guessed.targetIdx < 0) {
-            openCsvModal(content);
-            return;
-        }
-        applyCsvMapping(rows, {
+        return applyCsvMapping(rows, {
             sourceIdx: guessed.sourceIdx,
             targetIdx: guessed.targetIdx,
             weightIdx: guessed.weightIdx,
             aggregate: true,
             directed: false
-        });
+        }, info);
     }
 
-    function applyCsvMapping(rows, mapping) {
+    function applyCsvMapping(rows, mapping, info) {
         try {
             const graph = buildGraphFromEdgeRows(rows, {
                 headers: rows[0],
@@ -878,13 +815,16 @@ document.addEventListener('DOMContentLoaded', function () {
             els.arrows.checked = Boolean(mapping.directed);
             autoEncodeOnNextLoad = true;
             mountElements(graph.nodes, graph.edges);
+            setDataset(info);
             afterGraphLoad({ fromCsv: true });
             if (graph.duplicates > 0 && mapping.aggregate) {
                 showToast(i18next.t('aggregatedNote', { count: graph.duplicates }), 'info', 3500);
             }
+            return true;
         } catch (error) {
             console.error(error);
-            alert(i18next.t('csvParseError'));
+            showToast(i18next.t('csvParseError'), 'error', 5000);
+            return false;
         }
     }
 
@@ -913,20 +853,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }</tbody></table>`;
     }
 
-    function openCsvModal(content) {
-        els.csvPaste.value = content || '';
-        const rows = parseTable(els.csvPaste.value);
+    function openCsvModal(rows, info) {
+        pendingCsv = { rows, info };
         const headers = rows[0] || [];
         fillMappingSelects(headers, guessMapping(headers));
         renderCsvPreview(rows);
         els.csvModal.classList.remove('hidden');
+        els.mapSource.focus();
     }
 
     function closeCsvModal() {
+        pendingCsv = null;
         els.csvModal.classList.add('hidden');
     }
 
-    function loadGraphData(content, isGraphML) {
+    function loadGraphData(content, isGraphML, info) {
         try {
             const graph = isGraphML
                 ? graphologyLibrary.graphml.parse(graphology.MultiGraph, content)
@@ -962,35 +903,113 @@ document.addEventListener('DOMContentLoaded', function () {
             cy.elements().remove();
             cy.add(elements);
             autoEncodeOnNextLoad = true;
+            setDataset(info);
             const keepPositions = hasPositions > graph.order * 0.8;
             afterGraphLoad({ runLayoutAfter: !keepPositions });
         } catch (error) {
             console.error('Error parsing graph data:', error);
-            alert(i18next.t('parseError'));
-            throw error;
+            showToast(i18next.t('parseError'), 'error', 5000);
         }
     }
 
-    function restoreProject(projectData) {
-        autoEncodeOnNextLoad = false;
-        let settings = null;
-        let data = projectData;
-        if (projectData && projectData.chartType === 'cytoscape' && projectData.data) {
-            data = projectData.data;
-            settings = projectData.settings;
+    // Loads text by its format ('gexf' | 'graphml' | 'csv').
+    function loadByFormat(content, format, info, options = {}) {
+        if (format === 'graphml') loadGraphData(content, true, info);
+        else if (format === 'gexf') loadGraphData(content, false, info);
+        else if (format === 'csv') loadCSVData(content, info, options);
+    }
+
+    function formatOfName(name) {
+        const lower = String(name || '').toLowerCase().split(/[?#]/)[0];
+        if (lower.endsWith('.graphml')) return 'graphml';
+        if (lower.endsWith('.gexf')) return 'gexf';
+        if (lower.endsWith('.csv') || lower.endsWith('.tsv') || lower.endsWith('.txt')) return 'csv';
+        return '';
+    }
+
+    function baseName(name) {
+        const last = String(name || '').split(/[?#]/)[0].split('/').pop() || '';
+        return last.replace(/\.[^.]+$/, '');
+    }
+
+    function loadFile(file) {
+        if (!file) return;
+        const format = formatOfName(file.name);
+        if (!format) {
+            showToast(i18next.t('uploadError'), 'error', 5000);
+            return;
         }
-        cy.json(data);
+        userDataLoaded = true;
+        showProcessingToast(i18next.t('processingFile'));
+        const reader = new FileReader();
+        reader.onload = function (e) {
+            try {
+                loadByFormat(e.target.result, format, { kind: 'upload', name: baseName(file.name) }, { interactive: true });
+            } catch (error) {
+                console.error('Error processing uploaded file:', error);
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    // A sample picked in the header. The catalog entry may carry a title and
+    // a source in both languages.
+    function sampleInfoFromDetail(detail = {}) {
+        const en = currentLang() === 'en';
+        const pick = (ja, enValue) => (en ? (enValue || ja || '') : (ja || enValue || ''));
+        return {
+            kind: 'sample',
+            name: pick(
+                detail.annotationTitle || detail.catalogName || detail.name,
+                detail.annotationTitleEn || detail.catalogNameEn || detail.nameEn
+            ) || baseName(detail.url),
+            source: pick(detail.source, detail.sourceEn),
+            sourceUrl: detail.sourceUrl || ''
+        };
+    }
+
+    async function loadBundledSample(key, { startup = false } = {}) {
+        const sample = sampleDatasets[key];
+        if (!sample) return;
+        try {
+            const response = await fetch(sample.url);
+            if (!response.ok) throw new Error(response.statusText);
+            const content = await response.text();
+            // The start-up sample gives way to a project or a load the user started.
+            if (startup && userDataLoaded) return;
+            loadByFormat(content, formatOfName(sample.url), { kind: 'sample', name: sample.name });
+        } catch (error) {
+            console.error(`Error loading ${key} dataset:`, error);
+            showToast(i18next.t('datasetLoadError'), 'error', 5000);
+        }
+    }
+
+    // ── Project ──
+
+    function restoreProject(projectData, meta) {
+        const parsed = readProjectData(projectData);
+        if (!parsed) {
+            showToast(i18next.t('projectDataError'), 'error', 5000);
+            return false;
+        }
+        userDataLoaded = true;
+        autoEncodeOnNextLoad = false;
+        interactions.clearPin();
+        restoreGraph(cy, parsed.graph);
         computeDegreeOnly();
         extractAndPopulateAttributes();
-        applySettings(settings);
+        if (parsed.settings) applySettings({ ...DEFAULT_SETTINGS, ...parsed.settings });
+        const annotation = pickStoredAnnotation(parsed.records, parsed.legacySettings);
+        setAnnotation(annotation);
+        dataset = { kind: 'project', name: (meta && (meta.name || meta.projectName)) || annotation.title || '' };
+        updateDataset();
         updateAllVisuals();
+        // The saved zoom and pan were for another canvas size: show the whole graph.
+        requestAnimationFrame(() => interactions.fit());
+        return true;
     }
 
-    function downloadSVG() {
-        showProcessingToast(i18next.t('processingExport'));
-        const svgContent = cy.svg({ scale: 1, full: true });
-        triggerDownload(new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' }), 'network.svg');
-    }
+    // ── Export ──
 
     function triggerDownload(blob, filename) {
         const url = URL.createObjectURL(blob);
@@ -1001,6 +1020,12 @@ document.addEventListener('DOMContentLoaded', function () {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
+    }
+
+    function downloadSVG() {
+        showProcessingToast(i18next.t('processingExport'));
+        const svgContent = cy.svg({ scale: 1, full: true });
+        triggerDownload(new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' }), 'network.svg');
     }
 
     function blobToImage(blob) {
@@ -1016,93 +1041,64 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     }
 
-    function drawLegendOnCanvas(ctx, x, y, maxWidth) {
-        const model = lastLegendModel || {};
-        ctx.save();
-        ctx.font = '12px sans-serif';
-        ctx.fillStyle = els.background.value === 'dark' ? '#eee' : '#333';
-        let cursorY = y;
-        const line = (text) => {
-            ctx.fillText(text, x, cursorY);
-            cursorY += 16;
-        };
-
-        const paintCategory = (title, map) => {
-            line(title);
-            [...map.entries()].slice(0, 12).forEach(([label, color]) => {
-                ctx.fillStyle = color;
-                ctx.fillRect(x, cursorY - 10, 10, 10);
-                ctx.fillStyle = els.background.value === 'dark' ? '#eee' : '#333';
-                ctx.fillText(String(label), x + 16, cursorY);
-                cursorY += 16;
-            });
-            cursorY += 8;
-        };
-
-        const paintSequential = (title, palette, extent) => {
-            line(title);
-            const interpolator = getInterpolator(palette);
-            const grd = ctx.createLinearGradient(x, 0, x + Math.min(140, maxWidth), 0);
-            grd.addColorStop(0, sequentialColor(interpolator, extent.min, extent.min, extent.max));
-            grd.addColorStop(1, sequentialColor(interpolator, extent.max, extent.min, extent.max));
-            ctx.fillStyle = grd;
-            ctx.fillRect(x, cursorY - 8, Math.min(140, maxWidth), 10);
-            cursorY += 8;
-            ctx.fillStyle = els.background.value === 'dark' ? '#eee' : '#333';
-            ctx.fillText(String(extent.min), x, cursorY + 8);
-            ctx.fillText(String(extent.max), x + Math.min(110, maxWidth - 20), cursorY + 8);
-            cursorY += 24;
-        };
-
-        if (model.nodeColor) {
-            const { attr, scale, palette, extent, map } = model.nodeColor;
-            if (scale === 'sequential') paintSequential(`${i18next.t('legendNodeColor')} · ${attr}`, palette, extent);
-            else paintCategory(`${i18next.t('legendNodeColor')} · ${attr}`, map);
-        }
-        if (model.nodeSize) {
-            line(`${i18next.t('legendNodeSize')} · ${model.nodeSize.attr}`);
-            line(`${model.nodeSize.extent.min} – ${model.nodeSize.extent.max}`);
-            cursorY += 4;
-        }
-        if (model.edgeColor) {
-            const { attr, scale, palette, extent, map } = model.edgeColor;
-            if (scale === 'sequential') paintSequential(`${i18next.t('legendEdgeColor')} · ${attr}`, palette, extent);
-            else paintCategory(`${i18next.t('legendEdgeColor')} · ${attr}`, map);
-        }
-        ctx.restore();
-        return cursorY;
-    }
-
+    // Title at the top left, the graph, the legend in a column on the right
+    // (at the top or the bottom, as chosen in the Annotate tab) and the
+    // source at the bottom left: the same order as on the page.
     async function downloadPNG() {
         showProcessingToast(i18next.t('processingExport'));
-        const bg = backgroundColor();
+        const settings = getSettings();
+        const annotation = getAnnotation();
+        const dark = settings.background === 'dark';
+        const bg = backgroundColor(settings);
         const blob = cy.png({ output: 'blob', full: true, scale: 2, bg: bg });
         const img = await blobToImage(blob);
-        const title = els.title.value.trim();
-        const source = els.source.value.trim();
-        const padTop = title ? 64 : 28;
-        const padBottom = source ? 48 : 28;
-        const legendWidth = 200;
+        const title = annotation.title.trim();
+        const source = sourceViewText(buildSourceView(annotation.source, annotation.sourceUrl, currentLang()));
+        const showLegend = annotation.legendPosition !== 'none'
+            && legendModel && (legendModel.nodeColor || legendModel.nodeSize || legendModel.edgeColor);
+        const padTop = title ? 84 : 28;
+        const padBottom = source ? 60 : 28;
+        // The graph is drawn at 2x, so the legend is too.
+        const legendScale = 2;
+        const legendWidth = showLegend ? 200 * legendScale : 0;
+        const legendOptions = { x: (img.width + 40) / legendScale, maxWidth: 184, labels: legendLabels(), dark };
+        const legendHeight = showLegend
+            ? drawLegendOnCanvas(document.createElement('canvas').getContext('2d'), legendModel, { ...legendOptions, y: 0 })
+            : 0;
+        // A short graph is given room for the whole legend.
+        const bodyHeight = Math.max(img.height, legendHeight * legendScale + 24);
         const canvas = document.createElement('canvas');
-        canvas.width = img.width + legendWidth + 48;
-        canvas.height = img.height + padTop + padBottom;
+        canvas.width = img.width + 48 + legendWidth;
+        canvas.height = bodyHeight + padTop + padBottom;
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = els.background.value === 'dark' ? '#f3f4f6' : '#111';
-        ctx.font = 'bold 28px sans-serif';
-        if (title) ctx.fillText(title, 24, 40);
-        ctx.drawImage(img, 20, padTop);
-        drawLegendOnCanvas(ctx, img.width + 32, padTop + 12, legendWidth - 16);
+        ctx.fillStyle = dark ? '#f3f4f6' : '#111827';
+        ctx.font = '600 40px sans-serif';
+        if (title) ctx.fillText(title, 24, 56);
+        ctx.drawImage(img, 24, padTop);
+        if (showLegend) {
+            // Coordinates below are in legend units (canvas pixels / legendScale).
+            let top = (padTop + 12) / legendScale;
+            if (annotation.legendPosition === 'bottom-right') {
+                top = Math.max(top, (padTop + bodyHeight) / legendScale - legendHeight);
+            }
+            ctx.save();
+            ctx.scale(legendScale, legendScale);
+            drawLegendOnCanvas(ctx, legendModel, { ...legendOptions, y: top });
+            ctx.restore();
+        }
         if (source) {
-            ctx.font = '16px sans-serif';
-            ctx.fillStyle = '#6b7280';
-            ctx.fillText(source, 24, canvas.height - 18);
+            ctx.font = '24px sans-serif';
+            ctx.fillStyle = '#9ca3af';
+            ctx.fillText(source, 24, canvas.height - 22);
         }
         canvas.toBlob((out) => {
             if (out) triggerDownload(out, 'network.png');
         }, 'image/png');
     }
+
+    // ── Toasts ──
 
     function showToast(message, type = 'info', duration = 3000) {
         const toolHeader = document.querySelector('dataviz-tool-header');
@@ -1153,175 +1149,173 @@ document.addEventListener('DOMContentLoaded', function () {
         header.__dvzProcessingToastsInstalled = '1';
     }
 
-    function tooltipHtml(ele) {
-        const data = ele.data();
-        const skip = new Set(['id', 'source', 'target']);
-        const title = ele.isNode()
-            ? escapeHtml(data.label || data.id)
-            : `${escapeHtml(ele.source().id())} → ${escapeHtml(ele.target().id())}`;
-        const rows = Object.keys(data)
-            .filter((key) => !skip.has(key) && data[key] !== undefined && data[key] !== '')
-            .slice(0, 12)
-            .map((key) => `<div class="tip-row"><span class="tip-key">${escapeHtml(key)}</span><span>${escapeHtml(data[key])}</span></div>`);
-        return `<strong>${title}</strong>${rows.join('')}`;
+    // ── Share ──
+
+    function buildSavePayload() {
+        return {
+            name: currentProjectName,
+            data: captureState(),
+            thumbnailDataUri: cy.png({ output: 'base64uri', full: true, scale: 0.5, maxWidth: 600 }),
+            existingProjectId: currentProjectId
+        };
     }
 
-    function placeTooltip(event) {
-        const pad = 14;
-        const x = event.originalEvent.clientX + pad;
-        const y = event.originalEvent.clientY + pad;
-        els.tooltip.style.left = `${Math.min(x, window.innerWidth - 300)}px`;
-        els.tooltip.style.top = `${Math.min(y, window.innerHeight - 80)}px`;
+    function shareTooLargeMessage() {
+        const count = countElements(cy);
+        if (count <= SHARE_MAX_ELEMENTS) return '';
+        return i18next.t('shareTooLarge', {
+            max: SHARE_MAX_ELEMENTS.toLocaleString(),
+            count: count.toLocaleString()
+        });
     }
+
+    function sharePageUrl(shareId) {
+        const url = new URL('share.html', window.location.href);
+        url.search = `?id=${encodeURIComponent(shareId)}`;
+        url.hash = '';
+        return url.href;
+    }
+
+    function iframeCode(shareUrl, title) {
+        const label = escapeHtml(String(title || '').trim() || 'Cytoscape Network Viz').replace(/'/g, '&#39;');
+        const style = 'display:block;width:100%;max-width:100%;height:auto;aspect-ratio:4 / 3;border:0;margin:0 auto';
+        return `<iframe src="${escapeHtml(shareUrl)}&amp;embed=1" title="${label}" style="${style}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`;
+    }
+
+    // Publishes the saved project through the shared client, which calls the
+    // publish-cytoscape-share Edge Function. Nothing is written from here.
+    async function publishShare({ projectId, title }) {
+        const tooLarge = shareTooLargeMessage();
+        if (tooLarge) throw new Error(tooLarge);
+        const client = window.DVZSharePublish;
+        if (!client || typeof client.publish !== 'function') {
+            throw new Error(i18next.t('shareLibUnavailable'));
+        }
+        showProcessingToast(i18next.t('processingShare'));
+        const result = await client.publish({
+            functionName: PUBLISH_FUNCTION,
+            projectId,
+            fallbackTitle: title,
+            lang: currentLang()
+        });
+        const shareId = result && result.shareId;
+        if (!shareId) throw new Error('No share ID returned');
+        const shareUrl = sharePageUrl(shareId);
+        return { shareId, shareUrl, iframeCode: iframeCode(shareUrl, title) };
+    }
+
+    // ── Events ──
 
     els.layout.addEventListener('change', runLayout);
     els.easing.addEventListener('change', runLayout);
     [
         els.nodeColor, els.nodeColorScale, els.nodePalette, els.nodeSize, els.nodeSizeMin, els.nodeSizeMax,
         els.nodeLabel, els.labelMode, els.labelTopN, els.edgeColor, els.edgeColorScale, els.edgePalette,
-        els.edgeSize, els.edgeLabel, els.curve
+        els.edgeSize, els.edgeLabel, els.curve, els.arrows, els.background
     ].forEach((el) => el.addEventListener('change', updateAllVisuals));
     els.directed.addEventListener('change', () => {
-        if (isDirected()) els.arrows.checked = true;
-        else els.arrows.checked = false;
+        els.arrows.checked = els.directed.value === 'directed';
         updateAllVisuals();
     });
-    els.arrows.addEventListener('change', updateAllVisuals);
-    els.background.addEventListener('change', updateAllVisuals);
-    els.title.addEventListener('input', updateAnnotations);
-    els.source.addEventListener('input', updateAnnotations);
-    document.getElementById('fit-btn').addEventListener('click', () => cy.fit(undefined, 40));
-    document.getElementById('toggle-controls-btn').addEventListener('click', () => {
-        document.getElementById('controls').classList.toggle('collapsed');
+    [els.title, els.source, els.sourceUrl].forEach((el) => el.addEventListener('input', updateAnnotations));
+    els.legendPosition.addEventListener('change', updateLegend);
+
+    els.dropzone.addEventListener('click', () => els.fileUpload.click());
+    els.dropzone.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        els.fileUpload.click();
     });
-    document.getElementById('paste-csv-btn').addEventListener('click', () => openCsvModal(''));
+    ['dragenter', 'dragover'].forEach((type) => els.dropzone.addEventListener(type, (event) => {
+        event.preventDefault();
+        els.dropzone.classList.add('is-dragover');
+    }));
+    ['dragleave', 'drop'].forEach((type) => els.dropzone.addEventListener(type, (event) => {
+        event.preventDefault();
+        els.dropzone.classList.remove('is-dragover');
+    }));
+    els.dropzone.addEventListener('drop', (event) => {
+        loadFile(event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]);
+    });
+    els.fileUpload.addEventListener('change', (event) => {
+        loadFile(event.target.files[0]);
+        els.fileUpload.value = '';
+    });
+
+    els.csvPaste.addEventListener('input', () => {
+        els.pasteApply.disabled = els.csvPaste.value.trim() === '';
+    });
+    els.pasteApply.addEventListener('click', () => {
+        const rows = parseTable(els.csvPaste.value);
+        if (rows.length < 2) {
+            showToast(i18next.t('csvEmptyError'), 'error', 5000);
+            return;
+        }
+        openCsvModal(rows, { kind: 'paste', name: i18next.t('pastedDataName') });
+    });
+    document.getElementById('paste-sample-btn').addEventListener('click', () => {
+        userDataLoaded = true;
+        showProcessingToast(i18next.t('processingSample'));
+        loadBundledSample('cooccurrence');
+    });
     document.getElementById('csv-cancel').addEventListener('click', closeCsvModal);
     document.getElementById('csv-apply').addEventListener('click', () => {
-        const rows = parseTable(els.csvPaste.value);
+        if (!pendingCsv) return;
+        const { rows, info } = pendingCsv;
+        userDataLoaded = true;
         applyCsvMapping(rows, {
             sourceIdx: Number(els.mapSource.value),
             targetIdx: Number(els.mapTarget.value),
             weightIdx: els.mapWeight.value === '' ? -1 : Number(els.mapWeight.value),
             aggregate: els.mapAggregate.checked,
             directed: els.mapDirected.checked
-        });
+        }, info);
         closeCsvModal();
     });
-    els.csvPaste.addEventListener('input', () => {
-        const rows = parseTable(els.csvPaste.value);
-        const headers = rows[0] || [];
-        fillMappingSelects(headers, guessMapping(headers));
-        renderCsvPreview(rows);
-    });
-    document.getElementById('export-png-btn').addEventListener('click', () => {
-        els.exportModal.classList.add('hidden');
-        downloadPNG();
-    });
-    document.getElementById('export-svg-btn').addEventListener('click', () => {
-        els.exportModal.classList.add('hidden');
-        downloadSVG();
-    });
-    document.getElementById('export-cancel').addEventListener('click', () => {
-        els.exportModal.classList.add('hidden');
+    els.csvModal.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') closeCsvModal();
     });
 
-    cy.on('mouseover', 'node, edge', (event) => {
-        els.tooltip.hidden = false;
-        els.tooltip.innerHTML = tooltipHtml(event.target);
-        placeTooltip(event);
-    });
-    cy.on('mousemove', 'node, edge', placeTooltip);
-    cy.on('mouseout', 'node, edge', () => {
-        els.tooltip.hidden = true;
-    });
-    cy.on('tap', 'node', (event) => {
-        pinnedNode = event.target;
-        highlightNeighborhood(pinnedNode);
-        if (els.labelMode.value === 'selected') updateNodeStyle();
-    });
-    cy.on('tap', (event) => {
-        if (event.target === cy) {
-            pinnedNode = null;
-            cy.elements().removeClass('faded');
-            if (els.labelMode.value === 'selected') updateNodeStyle();
-        }
-    });
+    document.getElementById('export-png-btn').addEventListener('click', downloadPNG);
+    document.getElementById('export-svg-btn').addEventListener('click', downloadSVG);
 
-    els.sample.addEventListener('change', async function () {
-        const datasetKey = this.value;
-        try {
-            this.disabled = true;
-            const url = sampleDatasets[datasetKey];
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(response.statusText);
-            const content = await response.text();
-            if (url.endsWith('.csv')) loadCSVData(content, { interactive: false });
-            else loadGraphData(content, url.endsWith('.graphml'));
-            this.disabled = false;
-        } catch (error) {
-            console.error(`Error loading ${datasetKey} dataset:`, error);
-            if (!String(error.message || '').includes('Failed to parse')) {
-                alert(i18next.t('datasetLoadError'));
-            }
-            this.value = '';
-            this.disabled = false;
-        }
-    });
+    if (typeof ResizeObserver === 'function') {
+        new ResizeObserver(() => interactions.resized()).observe(document.getElementById('cy'));
+    }
+    window.addEventListener('resize', () => interactions.resized());
 
-    els.fileUpload.addEventListener('change', function (event) {
-        const file = event.target.files[0];
-        if (!file) return;
-        showProcessingToast(i18next.t('processingFile'));
-        const reader = new FileReader();
-        reader.onload = function (e) {
-            const content = e.target.result;
-            try {
-                const name = file.name.toLowerCase();
-                if (name.endsWith('.csv') || name.endsWith('.tsv') || name.endsWith('.txt')) {
-                    loadCSVData(content, { interactive: true });
-                } else if (name.endsWith('.gexf')) {
-                    loadGraphData(content, false);
-                } else if (name.endsWith('.graphml')) {
-                    loadGraphData(content, true);
-                } else {
-                    alert(i18next.t('uploadError'));
-                }
-                els.fileUpload.value = '';
-            } catch (error) {
-                console.error('Error processing uploaded file:', error);
-            }
-        };
-        reader.readAsText(file);
-    });
+    // ── Start-up ──
 
     const urlParams = new URLSearchParams(window.location.search);
     const dataUrl = urlParams.get('data_url');
     const urlProjectId = urlParams.get('projectId') || urlParams.get('project_id');
 
     if (dataUrl) {
+        userDataLoaded = true;
         showProcessingToast(i18next.t('processingSample'));
         fetch(dataUrl)
-            .then((res) => res.text())
-            .then((content) => {
-                if (dataUrl.endsWith('.graphml')) loadGraphData(content, true);
-                else if (dataUrl.endsWith('.gexf')) loadGraphData(content, false);
-                else if (dataUrl.endsWith('.csv') || dataUrl.endsWith('.tsv')) {
-                    loadCSVData(content, { interactive: false });
-                }
+            .then((res) => {
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                return res.text();
             })
-            .catch((err) => console.error('data_url load failed:', err));
+            .then((content) => loadByFormat(content, formatOfName(dataUrl), { kind: 'sample', name: baseName(dataUrl) }))
+            .catch((err) => {
+                console.error('data_url load failed:', err);
+                showToast(i18next.t('datasetLoadError'), 'error', 5000);
+            });
         window.history.replaceState({}, document.title, window.location.pathname);
     }
 
     if (urlProjectId) {
+        userDataLoaded = true;
         setTimeout(async () => {
             try {
                 const toolHeader = document.querySelector('dataviz-tool-header');
                 if (toolHeader && toolHeader.loadProject) {
                     installHeaderProcessingToasts(toolHeader);
                     const projectData = await toolHeader.loadProject(urlProjectId);
-                    restoreProject(projectData);
-                    currentProjectId = urlProjectId;
+                    // null: the header stopped the load (not signed in, no access).
+                    if (projectData && restoreProject(projectData)) currentProjectId = urlProjectId;
                 }
             } catch (e) {
                 console.log('Auto-load failed (likely auth or invalid ID):', e);
@@ -1330,9 +1324,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     if (!dataUrl && !urlProjectId) {
-        window.addEventListener('load', function () {
-            els.sample.dispatchEvent(new Event('change'));
-        });
+        loadBundledSample(els.sample.value, { startup: true });
     }
 
     customElements.whenDefined('dataviz-tool-header').then(() => {
@@ -1344,13 +1336,14 @@ document.addEventListener('DOMContentLoaded', function () {
         installHeaderProcessingToasts(toolHeader);
         toolHeader.setProjectConfig({
             appName: 'cytoscape',
-            onProjectLoad: (projectData) => {
-                restoreProject(projectData);
+            onProjectLoad: (projectData, meta) => {
+                if (!restoreProject(projectData, meta)) return;
+                currentProjectId = (meta && (meta.projectId || meta.id)) || currentProjectId;
                 showToast(i18next.t('loadSuccess'), 'success');
             },
             onProjectSave: (meta) => {
-                currentProjectId = meta.id;
-                currentProjectName = meta.name;
+                currentProjectId = (meta && (meta.id || meta.projectId)) || currentProjectId;
+                currentProjectName = (meta && meta.name) || currentProjectName;
             },
             onProjectDelete: (projectId) => {
                 if (currentProjectId === projectId) {
@@ -1359,6 +1352,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 }
             }
         });
+
+        if (typeof toolHeader.setShareConfig === 'function') {
+            toolHeader.setShareConfig({
+                getSavePayload: () => buildSavePayload(),
+                getShareTitle: () => els.title.value.trim() || currentProjectName || '',
+                publishShare: (args) => publishShare(args)
+            });
+        }
 
         toolHeader.setConfig({
             logo: {
@@ -1369,11 +1370,6 @@ document.addEventListener('DOMContentLoaded', function () {
             backgroundColor: '#2c3e50',
             buttons: [
                 {
-                    label: i18next.t('btnLoadFile'),
-                    action: () => els.fileUpload.click(),
-                    align: 'left'
-                },
-                {
                     label: i18next.t('btnLoadProject'),
                     action: () => toolHeader.showLoadModal(),
                     align: 'right'
@@ -1382,19 +1378,22 @@ document.addEventListener('DOMContentLoaded', function () {
                     label: i18next.t('btnSaveProject'),
                     action: () => {
                         showProcessingToast(i18next.t('processingSavePrep'));
-                        const thumbnailDataUri = cy.png({ output: 'base64uri', full: true, scale: 0.5, maxWidth: 600 });
-                        toolHeader.showSaveModal({
-                            name: currentProjectName,
-                            data: captureState(),
-                            thumbnailDataUri,
-                            existingProjectId: currentProjectId
-                        });
+                        toolHeader.showSaveModal(buildSavePayload());
                     },
                     align: 'right'
                 },
                 {
-                    label: i18next.t('btnExport'),
-                    action: () => els.exportModal.classList.remove('hidden'),
+                    label: i18next.t('btnShare'),
+                    action: () => {
+                        // Checked before the header asks to save, so a graph that
+                        // cannot be shared does not go through the save dialog first.
+                        const tooLarge = shareTooLargeMessage();
+                        if (tooLarge) {
+                            showToast(tooLarge, 'error', 6000);
+                            return;
+                        }
+                        toolHeader.shareProject?.();
+                    },
                     align: 'right'
                 }
             ]
@@ -1403,20 +1402,25 @@ document.addEventListener('DOMContentLoaded', function () {
         toolHeader.setSampleConfig({
             toolId: 'cytoscape',
             onSampleSelect: function (detail) {
+                userDataLoaded = true;
                 showProcessingToast(i18next.t('processingSample'));
                 fetch(detail.url)
-                    .then((res) => res.text())
-                    .then((content) => {
-                        if (detail.format === 'graphml') loadGraphData(content, true);
-                        else if (detail.format === 'gexf') loadGraphData(content, false);
-                        else if (detail.format === 'csv') loadCSVData(content, { interactive: false });
+                    .then((res) => {
+                        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                        return res.text();
+                    })
+                    .then((content) => loadByFormat(content, detail.format, sampleInfoFromDetail(detail)))
+                    .catch((error) => {
+                        console.error('Sample load failed:', error);
+                        showToast(i18next.t('datasetLoadError'), 'error', 5000);
                     });
             }
         });
     });
 
-    computeMetrics();
-    extractAndPopulateAttributes();
-    maybeAutoEncode(false);
+    // For the browser tests (state in, state out, without the project API).
+    window.__cytoscapeEditor = { cy, captureState, restoreProject, getSettings, getAnnotation };
+
+    updateDataset();
     updateAllVisuals();
 });

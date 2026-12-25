@@ -19,6 +19,13 @@
     <script src="https://app.dataviz.jp/lib/supabase.js"></script>
     <script src="https://app.dataviz.jp/lib/dataviz-auth-client.js"></script>
     <script src="https://id.data-viz-lectures.com/lib/dataviz-tool-header.js" defer></script>
+    <!-- Shared editor layout, setting sidebar and share publish client (dataviz.jp) -->
+    <script src="https://app.dataviz.jp/lib/dvz-editor-shell.v1.js" defer></script>
+    <script src="https://id.data-viz-lectures.com/lib/dvz-setting-sidebar.v1.js" defer></script>
+    <script src="https://id.data-viz-lectures.com/lib/dvz-share-publish.v1.js" defer></script>
+    <link rel="stylesheet" href="https://app.dataviz.jp/lib/dvz-editor-shell.v1.css">
+    <link rel="stylesheet" href="https://id.data-viz-lectures.com/lib/dvz-setting-sidebar.v1.css">
+    <link rel="stylesheet" href="chart.css">
     <link rel="stylesheet" href="style.css">
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-1J6ZDNG6DQ"></script>
     <script>
@@ -32,203 +39,337 @@
 <body>
     <dataviz-tool-header></dataviz-tool-header>
 
-    <div id="viz-stage">
-        <h1 id="chart-title" hidden></h1>
-        <div id="cy"></div>
-        <div id="chart-source" hidden></div>
-        <div id="legend" hidden></div>
-        <div id="tooltip" hidden></div>
-    </div>
+    <div class="dvz-app">
 
-    <div id="controls">
-        <div class="controls-header">
-            <div id="graph-summary" data-i18n="summaryEmpty">グラフ未読込</div>
-            <button type="button" id="toggle-controls-btn" aria-label="Toggle controls">
-                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                    <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" />
-                </svg>
-            </button>
+        <!-- Chart -->
+        <div id="main-area">
+            <main id="dvz-chart">
+                <h1 id="chart-title" hidden></h1>
+                <div id="chart-area">
+                    <div id="cy"></div>
+                    <div id="legend" hidden></div>
+                    <div id="tooltip" hidden></div>
+                </div>
+                <!-- Viewer controls: the same ones are on the share page -->
+                <div id="dvz-controls">
+                    <button type="button" id="viz-reset-btn" data-i18n="resetBtn" hidden>リセット</button>
+                </div>
+                <div id="chart-source" hidden></div>
+            </main>
         </div>
-        <div id="controls-body">
-            <div class="control-row">
-                <label for="layout-select" data-i18n="layoutLabel">レイアウト:</label>
-                <select id="layout-select">
-                    <option value="cose" selected>Cose (Physics)</option>
-                    <option value="circle">Circle</option>
-                    <option value="concentric">Concentric</option>
-                    <option value="breadthfirst">Breadthfirst</option>
-                    <option value="grid">Grid</option>
-                    <option value="random">Random</option>
-                </select>
-                <label for="easing-select" data-i18n="easingLabel">イージング:</label>
-                <select id="easing-select">
-                    <option value="ease">Ease</option>
-                    <option value="linear">Linear</option>
-                    <option value="ease-in">Ease In</option>
-                    <option value="ease-out">Ease Out</option>
-                    <option value="ease-in-out">Ease In Out</option>
-                </select>
-                <button type="button" id="fit-btn" class="secondary-btn compact-btn" data-i18n="fitBtn">フィット</button>
-            </div>
 
-            <div class="control-row">
-                <span class="control-group-label" data-i18n="graphGroupLabel">グラフ</span>
-                <label for="directed-select" data-i18n="directedLabel">向き:</label>
-                <select id="directed-select">
-                    <option value="undirected" selected data-i18n="undirectedOption">無向</option>
-                    <option value="directed" data-i18n="directedOption">有向</option>
-                </select>
-                <label class="inline-check">
-                    <input type="checkbox" id="arrow-toggle">
-                    <span data-i18n="arrowLabel">矢印</span>
-                </label>
-                <label for="curve-select" data-i18n="curveLabel">線:</label>
-                <select id="curve-select">
-                    <option value="bezier">Bezier</option>
-                    <option value="straight" data-i18n="straightOption">直線</option>
-                    <option value="haystack">Haystack</option>
-                </select>
-                <label for="background-select" data-i18n="bgLabel">背景:</label>
-                <select id="background-select">
-                    <option value="white" selected data-i18n="bgWhite">白</option>
-                    <option value="light" data-i18n="bgLight">淡色</option>
-                    <option value="dark" data-i18n="bgDark">暗色</option>
+        <!-- Setting sidebar (authoring only) -->
+        <aside id="dvz-sidebar" data-dvz-setting-sidebar class="dvz-sidebar dvz-setting-sidebar">
+            <div class="dvz-setting-sidebar__select-wrap">
+                <select id="sidebar-tab-select" data-dvz-setting-tab-select data-i18n-aria-label="settingsTabSelect" aria-label="設定のタブを選ぶ">
+                    <option value="tab-data" selected data-i18n="tabData">データ</option>
+                    <option value="tab-mapping" data-i18n="tabMapping">マッピング</option>
+                    <option value="tab-style" data-i18n="tabStyle">スタイル</option>
+                    <option value="tab-annotate" data-i18n="tabAnnotate">注釈</option>
+                    <option value="tab-export" data-i18n="tabExport">書き出し</option>
                 </select>
             </div>
+            <nav data-dvz-setting-tabs class="dvz-setting-sidebar__tabs" data-i18n-aria-label="settingsTabList" aria-label="チャートの設定">
+                <button type="button" class="sidebar-tab" data-dvz-setting-tab data-tab="tab-data" data-i18n="tabData">データ</button>
+                <button type="button" class="sidebar-tab" data-dvz-setting-tab data-tab="tab-mapping" data-i18n="tabMapping">マッピング</button>
+                <button type="button" class="sidebar-tab" data-dvz-setting-tab data-tab="tab-style" data-i18n="tabStyle">スタイル</button>
+                <button type="button" class="sidebar-tab" data-dvz-setting-tab data-tab="tab-annotate" data-i18n="tabAnnotate">注釈</button>
+                <button type="button" class="sidebar-tab" data-dvz-setting-tab data-tab="tab-export" data-i18n="tabExport">書き出し</button>
+            </nav>
 
-            <div class="control-row">
-                <span class="control-group-label" data-i18n="nodeGroupLabel">ノード</span>
-                <label for="node-color-select" data-i18n="colorLabel">色:</label>
-                <select id="node-color-select">
-                    <option value="">(None)</option>
-                </select>
-                <label for="node-color-scale" data-i18n="scaleLabel">尺度:</label>
-                <select id="node-color-scale">
-                    <option value="auto" data-i18n="scaleAuto">自動</option>
-                    <option value="categorical" data-i18n="scaleCategorical">カテゴリ</option>
-                    <option value="sequential" data-i18n="scaleSequential">連続</option>
-                </select>
-                <label for="node-palette-select" data-i18n="paletteLabel">パレット:</label>
-                <select id="node-palette-select">
-                    <option value="category10">Category10</option>
-                    <option value="tableau10">Tableau10</option>
-                    <option value="set2">Set2</option>
-                    <option value="okabe" data-i18n="paletteOkabe">色覚安全</option>
-                    <option value="blues">Blues</option>
-                    <option value="oranges">Oranges</option>
-                    <option value="greens">Greens</option>
-                    <option value="viridis">Viridis</option>
-                    <option value="plasma">Plasma</option>
-                </select>
-            </div>
+            <div data-dvz-setting-panels class="dvz-setting-sidebar__panels">
 
-            <div class="control-row">
-                <span class="control-spacer"></span>
-                <label for="node-size-select" data-i18n="sizeLabel">サイズ:</label>
-                <select id="node-size-select">
-                    <option value="">(None)</option>
-                </select>
-                <label for="node-size-min" data-i18n="sizeMinLabel">最小:</label>
-                <input type="number" id="node-size-min" min="4" max="80" value="20">
-                <label for="node-size-max" data-i18n="sizeMaxLabel">最大:</label>
-                <input type="number" id="node-size-max" min="10" max="200" value="80">
-            </div>
+                <!-- Data -->
+                <div id="tab-data" data-dvz-setting-panel class="sidebar-panel common-data-tab">
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="dataUpload">アップロード</h3>
+                        <div id="dvz-dropzone" class="dropzone" role="button" tabindex="0">
+                            <svg class="dropzone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5m-13.5-9L12 3m0 0 4.5 4.5M12 3v13.5" />
+                            </svg>
+                            <p class="dropzone-primary" data-i18n="dropPrimary">GEXF / GraphML / CSV / TSV をここにドロップ</p>
+                            <p class="dropzone-secondary" data-i18n="dropSecondary">またはクリックして選択</p>
+                        </div>
+                        <input type="file" id="file-upload" accept=".gexf,.graphml,.csv,.tsv,.txt" hidden>
+                    </section>
 
-            <div class="control-row">
-                <span class="control-spacer"></span>
-                <label for="node-label-select" data-i18n="labelLabel">ラベル:</label>
-                <select id="node-label-select">
-                    <option value="">(Default)</option>
-                </select>
-                <label for="label-mode-select" data-i18n="labelModeLabel">表示:</label>
-                <select id="label-mode-select">
-                    <option value="all" data-i18n="labelAll">すべて</option>
-                    <option value="top" selected data-i18n="labelTop">上位</option>
-                    <option value="selected" data-i18n="labelSelected">選択時</option>
-                    <option value="none" data-i18n="labelNone">なし</option>
-                </select>
-                <label for="label-top-n" data-i18n="labelTopN">N:</label>
-                <input type="number" id="label-top-n" min="1" max="500" value="20">
-            </div>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="dataPaste">表を貼り付け</h3>
+                        <p class="sb-note" data-i18n="dataPasteHelp">Excel などからコピーしたエッジリスト（始点・終点・重み）を貼り付けて、グラフを作れます。</p>
+                        <textarea id="csv-paste" rows="5" data-i18n-aria-label="dataPaste" aria-label="表を貼り付け" data-i18n-placeholder="csvPastePlaceholder"></textarea>
+                        <button type="button" id="paste-apply-btn" class="sb-button" data-i18n="pasteApplyBtn" disabled>列を指定して読み込む</button>
+                        <button type="button" id="paste-sample-btn" class="sb-link" data-i18n="pasteSampleBtn">サンプルの表（共起ネットワーク）で試す</button>
+                    </section>
 
-            <div class="control-row">
-                <span class="control-group-label" data-i18n="edgeGroupLabel">エッジ</span>
-                <label for="edge-color-select" data-i18n="edgeColorLabel">色:</label>
-                <select id="edge-color-select">
-                    <option value="">(None)</option>
-                </select>
-                <label for="edge-color-scale" data-i18n="scaleLabel">尺度:</label>
-                <select id="edge-color-scale">
-                    <option value="auto" data-i18n="scaleAuto">自動</option>
-                    <option value="categorical" data-i18n="scaleCategorical">カテゴリ</option>
-                    <option value="sequential" data-i18n="scaleSequential">連続</option>
-                </select>
-                <label for="edge-palette-select" data-i18n="paletteLabel">パレット:</label>
-                <select id="edge-palette-select">
-                    <option value="blues" selected>Blues</option>
-                    <option value="oranges">Oranges</option>
-                    <option value="greens">Greens</option>
-                    <option value="viridis">Viridis</option>
-                    <option value="plasma">Plasma</option>
-                    <option value="category10">Category10</option>
-                    <option value="tableau10">Tableau10</option>
-                    <option value="okabe" data-i18n="paletteOkabe">色覚安全</option>
-                </select>
-            </div>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="dataLoaded">読込済みデータ</h3>
+                        <div class="dataset-line">
+                            <span id="dataset-badge" class="badge badge-sample" hidden></span>
+                            <span id="dataset-name" class="dataset-name"></span>
+                        </div>
+                        <p id="graph-summary" class="dataset-meta" data-i18n="summaryEmpty">グラフ未読込</p>
+                        <p id="graph-attributes" class="dataset-meta"></p>
+                    </section>
 
-            <div class="control-row">
-                <span class="control-spacer"></span>
-                <label for="edge-size-select" data-i18n="edgeSizeLabel">太さ:</label>
-                <select id="edge-size-select">
-                    <option value="">(None)</option>
-                </select>
-                <label for="edge-label-select" data-i18n="edgeLabelLabel">ラベル:</label>
-                <select id="edge-label-select">
-                    <option value="">(None)</option>
-                </select>
-            </div>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="dataFormat">データ形式</h3>
+                        <p class="sb-note" data-i18n="dataFormatHelp">GEXF（.gexf）、GraphML（.graphml）、エッジリストの CSV / TSV に対応しています。CSV は読み込むときに始点・終点・重みの列を指定します。</p>
+                    </section>
+                </div>
 
-            <div class="control-row annotate-row">
-                <span class="control-group-label" data-i18n="annotateGroupLabel">注釈</span>
-                <label for="chart-title-input" data-i18n="titleLabel">タイトル:</label>
-                <input type="text" id="chart-title-input" data-i18n-placeholder="titlePlaceholder">
-                <label for="chart-source-input" data-i18n="sourceLabel">出典:</label>
-                <input type="text" id="chart-source-input" data-i18n-placeholder="sourcePlaceholder">
-            </div>
+                <!-- Mapping: which column drives what -->
+                <div id="tab-mapping" data-dvz-setting-panel class="sidebar-panel hidden" hidden>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="nodeGroupLabel">ノード</h3>
+                        <div class="field">
+                            <label for="node-color-select" data-i18n="colorLabel">色</label>
+                            <select id="node-color-select">
+                                <option value="">(None)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="node-color-scale" data-i18n="scaleLabel">色の尺度</label>
+                            <select id="node-color-scale">
+                                <option value="auto" data-i18n="scaleAuto">自動</option>
+                                <option value="categorical" data-i18n="scaleCategorical">カテゴリ</option>
+                                <option value="sequential" data-i18n="scaleSequential">連続</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="node-size-select" data-i18n="sizeLabel">サイズ</label>
+                            <select id="node-size-select">
+                                <option value="">(None)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="node-label-select" data-i18n="labelLabel">ラベル</label>
+                            <select id="node-label-select">
+                                <option value="">(Default)</option>
+                            </select>
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="edgeGroupLabel">エッジ</h3>
+                        <div class="field">
+                            <label for="edge-color-select" data-i18n="colorLabel">色</label>
+                            <select id="edge-color-select">
+                                <option value="">(None)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="edge-color-scale" data-i18n="scaleLabel">色の尺度</label>
+                            <select id="edge-color-scale">
+                                <option value="auto" data-i18n="scaleAuto">自動</option>
+                                <option value="categorical" data-i18n="scaleCategorical">カテゴリ</option>
+                                <option value="sequential" data-i18n="scaleSequential">連続</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="edge-size-select" data-i18n="edgeSizeLabel">太さ</label>
+                            <select id="edge-size-select">
+                                <option value="">(None)</option>
+                            </select>
+                        </div>
+                        <div class="field">
+                            <label for="edge-label-select" data-i18n="labelLabel">ラベル</label>
+                            <select id="edge-label-select">
+                                <option value="">(None)</option>
+                            </select>
+                        </div>
+                    </section>
+                </div>
 
-            <div class="control-row">
-                <button type="button" id="paste-csv-btn" class="secondary-btn compact-btn" data-i18n="pasteCsvBtn">CSVを貼り付け</button>
+                <!-- Style: how it is drawn -->
+                <div id="tab-style" data-dvz-setting-panel class="sidebar-panel hidden" hidden>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="layoutGroupLabel">レイアウト</h3>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="layout-select" data-i18n="layoutLabel">配置</label>
+                                <select id="layout-select">
+                                    <option value="cose" selected>Cose (Physics)</option>
+                                    <option value="circle">Circle</option>
+                                    <option value="concentric">Concentric</option>
+                                    <option value="breadthfirst">Breadthfirst</option>
+                                    <option value="grid">Grid</option>
+                                    <option value="random">Random</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="easing-select" data-i18n="easingLabel">イージング</label>
+                                <select id="easing-select">
+                                    <option value="ease">Ease</option>
+                                    <option value="linear">Linear</option>
+                                    <option value="ease-in">Ease In</option>
+                                    <option value="ease-out">Ease Out</option>
+                                    <option value="ease-in-out">Ease In Out</option>
+                                </select>
+                            </div>
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="graphGroupLabel">グラフ</h3>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="directed-select" data-i18n="directedLabel">向き</label>
+                                <select id="directed-select">
+                                    <option value="undirected" selected data-i18n="undirectedOption">無向</option>
+                                    <option value="directed" data-i18n="directedOption">有向</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="curve-select" data-i18n="curveLabel">線の形</label>
+                                <select id="curve-select">
+                                    <option value="bezier">Bezier</option>
+                                    <option value="straight" data-i18n="straightOption">直線</option>
+                                    <option value="haystack">Haystack</option>
+                                </select>
+                            </div>
+                        </div>
+                        <label class="inline-check">
+                            <input type="checkbox" id="arrow-toggle">
+                            <span data-i18n="arrowLabel">矢印を表示</span>
+                        </label>
+                        <div class="field">
+                            <label for="background-select" data-i18n="bgLabel">背景</label>
+                            <select id="background-select">
+                                <option value="white" selected data-i18n="bgWhite">白</option>
+                                <option value="light" data-i18n="bgLight">淡色</option>
+                                <option value="dark" data-i18n="bgDark">暗色</option>
+                            </select>
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="nodeGroupLabel">ノード</h3>
+                        <div class="field">
+                            <label for="node-palette-select" data-i18n="paletteLabel">色のパレット</label>
+                            <select id="node-palette-select">
+                                <option value="category10">Category10</option>
+                                <option value="tableau10">Tableau10</option>
+                                <option value="set2">Set2</option>
+                                <option value="okabe" data-i18n="paletteOkabe">色覚安全</option>
+                                <option value="blues">Blues</option>
+                                <option value="oranges">Oranges</option>
+                                <option value="greens">Greens</option>
+                                <option value="viridis">Viridis</option>
+                                <option value="plasma">Plasma</option>
+                            </select>
+                        </div>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="node-size-min" data-i18n="sizeMinLabel">サイズ最小</label>
+                                <input type="number" id="node-size-min" min="4" max="80" value="20">
+                            </div>
+                            <div class="field">
+                                <label for="node-size-max" data-i18n="sizeMaxLabel">サイズ最大</label>
+                                <input type="number" id="node-size-max" min="10" max="200" value="80">
+                            </div>
+                        </div>
+                        <div class="field-row">
+                            <div class="field">
+                                <label for="label-mode-select" data-i18n="labelModeLabel">ラベルの表示</label>
+                                <select id="label-mode-select">
+                                    <option value="all" data-i18n="labelAll">すべて</option>
+                                    <option value="top" selected data-i18n="labelTop">上位N件</option>
+                                    <option value="selected" data-i18n="labelSelected">選択時</option>
+                                    <option value="none" data-i18n="labelNone">なし</option>
+                                </select>
+                            </div>
+                            <div class="field">
+                                <label for="label-top-n" data-i18n="labelTopN">件数 N</label>
+                                <input type="number" id="label-top-n" min="1" max="500" value="20">
+                            </div>
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="edgeGroupLabel">エッジ</h3>
+                        <div class="field">
+                            <label for="edge-palette-select" data-i18n="paletteLabel">色のパレット</label>
+                            <select id="edge-palette-select">
+                                <option value="blues" selected>Blues</option>
+                                <option value="oranges">Oranges</option>
+                                <option value="greens">Greens</option>
+                                <option value="viridis">Viridis</option>
+                                <option value="plasma">Plasma</option>
+                                <option value="category10">Category10</option>
+                                <option value="tableau10">Tableau10</option>
+                                <option value="okabe" data-i18n="paletteOkabe">色覚安全</option>
+                            </select>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Annotate -->
+                <div id="tab-annotate" data-dvz-setting-panel class="sidebar-panel hidden" hidden>
+                    <section class="sb-section">
+                        <div class="field">
+                            <label for="annotate-title" data-i18n="annotateTitle">タイトル</label>
+                            <input type="text" id="annotate-title" data-i18n-placeholder="annotateTitlePlaceholder">
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <div class="field">
+                            <label for="annotate-source" data-i18n="annotateSource">出典</label>
+                            <input type="text" id="annotate-source" data-i18n-placeholder="annotateSourcePlaceholder">
+                        </div>
+                        <div class="field">
+                            <label for="annotate-source-url" data-i18n="annotateSourceUrl">出典URL</label>
+                            <input type="url" id="annotate-source-url" placeholder="https://...">
+                        </div>
+                    </section>
+                    <section class="sb-section">
+                        <div class="field">
+                            <label for="legend-position" data-i18n="legendPosition">凡例の位置</label>
+                            <select id="legend-position">
+                                <option value="none" data-i18n="legendNone">なし</option>
+                                <option value="top-right" data-i18n="legendTopRight">右上</option>
+                                <option value="bottom-right" selected data-i18n="legendBottomRight">右下</option>
+                            </select>
+                        </div>
+                    </section>
+                </div>
+
+                <!-- Export -->
+                <div id="tab-export" data-dvz-setting-panel class="sidebar-panel common-export-tab hidden" hidden>
+                    <section class="sb-section">
+                        <h3 class="sb-heading" data-i18n="exportImage">画像</h3>
+                        <p class="sb-note" data-i18n="exportHelp">PNG はタイトル・凡例・出典を含みます。SVG はグラフ本体です。</p>
+                        <div class="export-buttons">
+                            <button type="button" id="export-svg-btn" class="export-button">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+                                SVG
+                            </button>
+                            <button type="button" id="export-png-btn" class="export-button">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+                                PNG (2x)
+                            </button>
+                        </div>
+                    </section>
+                </div>
+
             </div>
-        </div>
+        </aside>
     </div>
 
-    <input type="file" id="file-upload" accept=".gexf,.graphml,.csv,.tsv,.txt" style="display: none;">
+    <!-- The start-up sample (the first option) and the sample table of the Data tab -->
+    <select id="sample-dataset-select" hidden aria-hidden="true" tabindex="-1">
+        <option value="lesmis" selected>Les Misérables</option>
+        <option value="got">Game of Thrones</option>
+        <option value="marvel">Marvel Universe</option>
+        <option value="quakers">Quakers (17th Century)</option>
+        <option value="cooccurrence">Tezuka Co-occurrence (CSV)</option>
+        <option value="eurosis">EuroSiS</option>
+        <option value="diseasome">Diseasome</option>
+        <option value="celegans">C. Elegans</option>
+        <option value="java">Java Dependencies</option>
+        <option value="powergrid">Power Grid</option>
+    </select>
 
-    <div class="sample-dataset-container" style="display: none;">
-        <label for="sample-dataset-select" id="sampleLabel">サンプル・データセット:</label>
-        <select id="sample-dataset-select">
-            <optgroup label="Social Networks">
-                <option value="lesmis" selected>Les Misérables</option>
-                <option value="got">Game of Thrones</option>
-                <option value="marvel">Marvel Universe</option>
-                <option value="quakers">Quakers (17th Century)</option>
-                <option value="cooccurrence">Tezuka Co-occurrence (CSV)</option>
-            </optgroup>
-            <optgroup label="Scientific Networks">
-                <option value="eurosis">EuroSiS</option>
-                <option value="diseasome">Diseasome</option>
-                <option value="celegans">C. Elegans</option>
-                <option value="java">Java Dependencies</option>
-                <option value="powergrid">Power Grid</option>
-            </optgroup>
-        </select>
-    </div>
-
-    <div id="csv-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <!-- CSV column mapping -->
+    <div id="csv-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="csv-modal-title">
         <div class="modal-content large-modal csv-modal-content">
-            <h2 data-i18n="csvModalTitle">CSVの列対応</h2>
-            <p class="modal-help" data-i18n="csvModalHelp">始点と終点の列を指定してください。Excelから表を貼り付けることもできます。</p>
-            <textarea id="csv-paste" rows="6" data-i18n-placeholder="csvPastePlaceholder"></textarea>
+            <h2 id="csv-modal-title" data-i18n="csvModalTitle">CSVの列対応</h2>
+            <p class="modal-help" data-i18n="csvModalHelp">始点と終点の列を指定してください。</p>
             <div class="mapping-grid">
                 <label for="map-source" data-i18n="mapSource">始点</label>
                 <select id="map-source"></select>
@@ -249,18 +390,6 @@
             <div class="modal-actions">
                 <button type="button" class="secondary-btn" id="csv-cancel" data-i18n="cancel">キャンセル</button>
                 <button type="button" class="primary-btn" id="csv-apply" data-i18n="csvApply">グラフを作成</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="export-modal" class="modal hidden" role="dialog" aria-modal="true">
-        <div class="modal-content">
-            <h2 data-i18n="exportTitle">エクスポート</h2>
-            <p class="modal-help" data-i18n="exportHelp">PNGはタイトル・凡例・出典を含みます。SVGはグラフ本体です。</p>
-            <div class="modal-actions export-actions">
-                <button type="button" class="primary-btn" id="export-png-btn">PNG</button>
-                <button type="button" class="secondary-btn" id="export-svg-btn">SVG</button>
-                <button type="button" class="secondary-btn" id="export-cancel" data-i18n="cancel">キャンセル</button>
             </div>
         </div>
     </div>

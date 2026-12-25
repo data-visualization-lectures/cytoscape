@@ -1,0 +1,206 @@
+/* The chart itself: title, canvas, legend, tooltip, viewer controls, source.
+   Loaded by the editor (index.html) and by the share page (share.html), so
+   both show the same picture. */
+
+#chart-title {
+    margin: 0 0 4px;
+    font-size: 20px;
+    line-height: 28px;
+    font-weight: 600;
+    color: #111827;
+    text-align: left;
+    align-self: flex-start;
+    flex: 0 0 auto;
+}
+
+#chart-area {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+}
+
+#cy {
+    position: absolute;
+    inset: 0;
+    background-color: #ffffff;
+}
+
+#dvz-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 0 0 auto;
+    min-height: 0;
+    margin-top: 8px;
+}
+
+#dvz-controls:not(:has(> :not([hidden]))) {
+    display: none;
+}
+
+#dvz-controls button {
+    padding: 6px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background: #fff;
+    color: #374151;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+    cursor: pointer;
+}
+
+#dvz-controls button:hover {
+    background: #f9fafb;
+}
+
+#chart-source {
+    margin-top: 8px;
+    font-size: 12px;
+    line-height: 16px;
+    color: #9ca3af;
+    text-align: left;
+    align-self: flex-start;
+    flex: 0 0 auto;
+    text-decoration: none;
+}
+
+#chart-source a {
+    color: #9ca3af;
+    text-decoration: underline;
+}
+
+#chart-source a:hover {
+    text-decoration: none;
+}
+
+#chart-title[hidden],
+#chart-source[hidden],
+#legend[hidden],
+#tooltip[hidden],
+#dvz-controls [hidden] {
+    display: none;
+}
+
+#legend {
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 5;
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 10px 12px;
+    min-width: 140px;
+    max-width: 240px;
+    max-height: 60%;
+    overflow: auto;
+    font-size: 12px;
+    color: #333;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+}
+
+#legend.legend-top {
+    top: 12px;
+    bottom: auto;
+}
+
+.legend-block + .legend-block {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+}
+
+.legend-title {
+    font-weight: 700;
+    margin-bottom: 6px;
+    color: #444;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 3px 0;
+}
+
+.legend-swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+    flex: 0 0 12px;
+    border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.legend-gradient {
+    height: 10px;
+    border-radius: 4px;
+    border: 1px solid #ddd;
+}
+
+.legend-extent {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 4px;
+    color: #666;
+}
+
+.legend-size-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.legend-size-dot {
+    border-radius: 50%;
+    background: #666;
+    flex: 0 0 auto;
+}
+
+#chart-area.bg-dark #legend {
+    background: rgba(28, 32, 38, 0.94);
+    color: #eee;
+    border-color: #333;
+}
+
+#chart-area.bg-dark .legend-title,
+#chart-area.bg-dark .legend-extent {
+    color: #d1d5db;
+}
+
+#tooltip {
+    position: fixed;
+    z-index: 300;
+    background: #111;
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    max-width: 280px;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+}
+
+#tooltip strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+#tooltip .tip-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+#tooltip .tip-key {
+    color: #bbb;
+}
+
+@media (max-width: 767px) {
+    #legend {
+        max-width: 50%;
+    }
+}
