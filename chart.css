@@ -52,6 +52,27 @@
     cursor: pointer;
 }
 
+#dvz-controls .viz-control {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: #6b7280;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 18px;
+}
+
+#dvz-controls .viz-control select {
+    padding: 6px 28px 6px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #fff;
+    color: #374151;
+    font: inherit;
+    font-weight: 400;
+    cursor: pointer;
+}
+
 #dvz-controls button:hover {
     background: #f9fafb;
 }

@@ -449,9 +449,9 @@ function placeTooltip(tooltipEl, event) {
 // pan / zoom, and Reset. Reset is shown only when there is something to put
 // back (the view was moved or a node is highlighted).
 //
-// options: { tooltipEl, resetButton, onPinChange(pinnedNode) }
-// Returns { pinnedNode(), fit(), reset(), clearPin(), refreshReset(), resized() }.
-export function attachViewerInteractions(cy, { tooltipEl, resetButton, onPinChange }) {
+// options: { tooltipEl, resetButton, onPinChange(pinnedNode), onReset() }
+// Returns { pinnedNode(), fit(), reset(), clearPin(), refreshReset(), resized(), markChanged() }.
+export function attachViewerInteractions(cy, { tooltipEl, resetButton, onPinChange, onReset }) {
     let pinned = null;
     let viewMoved = false;
     let ignoreViewport = 0;
@@ -487,7 +487,15 @@ export function attachViewerInteractions(cy, { tooltipEl, resetButton, onPinChan
 
     function reset() {
         setPin(null);
+        if (onReset) onReset();
         fit();
+    }
+
+    // Something other than a pan or zoom changed what the viewer sees (the
+    // share page's layout control), so Reset has something to put back.
+    function markChanged() {
+        viewMoved = true;
+        refreshReset();
     }
 
     cy.on('mouseover', 'node, edge', (event) => {
@@ -529,7 +537,8 @@ export function attachViewerInteractions(cy, { tooltipEl, resetButton, onPinChan
         reset,
         clearPin: () => { pinned = null; cy.elements().removeClass('faded'); refreshReset(); },
         refreshReset,
-        resized
+        resized,
+        markChanged
     };
 }
 

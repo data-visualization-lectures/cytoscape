@@ -94,7 +94,37 @@ function drawGraph(graph, settings, legendPosition) {
     chartArea.classList.toggle('bg-dark', settings.background === 'dark');
     draw();
 
+    // The viewer may try another layout. Reset puts the author's node positions back.
+    const layoutSelect = byId('layout-select');
+    const hasLayout = (name) => [...layoutSelect.options].some((option) => option.value === name);
+    const authorLayout = hasLayout(settings.layout) ? settings.layout : '';
+    const authorPositions = new Map(cy.nodes().map((node) => [node.id(), { ...node.position() }]));
+    let runningLayout = null;
+    layoutSelect.value = authorLayout;
+    layoutSelect.addEventListener('change', () => {
+        if (runningLayout) runningLayout.stop();
+        runningLayout = cy.layout({
+            name: layoutSelect.value,
+            animate: true,
+            animationDuration: 600,
+            animationEasing: settings.easing,
+            fit: true,
+            padding: 40
+        });
+        runningLayout.run();
+        interactions.markChanged();
+    });
+
     interactions = attachViewerInteractions(cy, {
+        onReset: () => {
+            if (runningLayout) runningLayout.stop();
+            runningLayout = null;
+            cy.nodes().forEach((node) => {
+                const position = authorPositions.get(node.id());
+                if (position) node.position(position);
+            });
+            layoutSelect.value = authorLayout;
+        },
         tooltipEl: byId('tooltip'),
         resetButton: byId('viz-reset-btn'),
         onPinChange: (pinned) => {
